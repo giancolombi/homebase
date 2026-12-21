@@ -70,6 +70,13 @@ Feature: Finance — accounts, transactions, Plaid
     Then the dialog comes back, listing what is connected
     And connecting a second bank straight away works the same way
 
+  Scenario: Connecting the same bank login twice adds nothing
+    Given a bank is already connected
+    When the user connects the same login at that bank again
+    Then no accounts are added, and the extra connection is removed at Plaid
+    And a notice says the bank is already linked
+    And a second login at that bank adds only the accounts not already connected
+
   Scenario: Connect an investment or retirement account
     When the user clicks "Investments or retirement" in the Manage Accounts dialog
     Then `POST /api/plaid/link-token` is called with kind "investments"

@@ -103,13 +103,23 @@ export async function completePlaidLink(
   institution?: PlaidInstitution | null,
 ): Promise<boolean> {
   try {
-    await plaid.exchange(
+    const result = await plaid.exchange(
       familyId,
       publicToken,
       institution
         ? { institution_id: institution.institution_id, name: institution.name }
         : undefined,
     );
+    // The same login again: the server kept the first connection.
+    if (result.added === 0) {
+      toast({
+        title: "Already connected",
+        description: institution?.name
+          ? institution.name + " is already linked, so nothing was added."
+          : "These accounts are already linked, so nothing was added.",
+      });
+      return true;
+    }
     toast({
       title: "Bank connected",
       description: institution?.name

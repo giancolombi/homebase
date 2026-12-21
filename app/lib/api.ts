@@ -820,6 +820,13 @@ export interface PlaidItemResponse {
 }
 
 /** What a Plaid connection is for; each asks the bank for different data. */
+/** `added` is 0 when every account was already connected. */
+export interface PlaidExchangeResult {
+  itemId: string;
+  added?: number;
+  alreadyConnected?: number;
+}
+
 export type PlaidLinkKind = "bank" | "investments" | "loans";
 
 export const plaid = {
@@ -839,8 +846,8 @@ export const plaid = {
     familyId: string,
     publicToken: string,
     institution?: { institution_id?: string; name?: string },
-  ): Promise<{ itemId: string }> {
-    return request<{ itemId: string }>(`/api/plaid/exchange`, {
+  ): Promise<PlaidExchangeResult> {
+    return request<PlaidExchangeResult>(`/api/plaid/exchange`, {
       method: "POST",
       body: JSON.stringify({ familyId, publicToken, institution }),
     });

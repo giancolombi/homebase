@@ -19,6 +19,7 @@ import {
   isLinkKind,
   liabilityDetails,
   linkProductsFor,
+  splitAlreadyConnected,
 } from "./lib/plaidProducts.js";
 
 // Two years of history so the money dashboard can compare a period with the
@@ -154,6 +155,25 @@ interface ExchangeBody {
   institution?: { institution_id?: string; name?: string };
 }
 
+interface ExistingAccountRow {
+  mask: string | null;
+  type: string | null;
+  subtype: string | null;
+  plaid_item_id: string;
+}
+
+// Accounts this family already has at one institution, through working
+// connections other than the one being saved.
+const EXISTING_ACCOUNTS_SQL = `
+  SELECT a.mask, a.account_type AS type, a.account_subtype AS subtype,
+         a.plaid_item_id
+    FROM bank_accounts a
+    JOIN plaid_items i ON i.id = a.plaid_item_id
+   WHERE a.family_id = $1
+     AND i.institution_id = $2
+     AND i.plaid_item_id <> $3
+     AND i.sync_error IS NULL`;
+
 router.post(
   "/exchange",
   requireAuth,
@@ -175,6 +195,47 @@ router.post(
       const accessToken = exchange.data.access_token;
       const itemId = exchange.data.item_id;
 
+      const accountsResp = await client.accountsGet({
+        access_token: accessToken,
+      });
+      const institutionId =
+        body.institution?.institution_id ??
+        accountsResp.data.item.institution_id ??
+        null;
+
+      // The same login connected twice would list and count every account
+      // twice. Accounts under a connection that is failing are not
+      // compared, so a broken login can still be replaced by linking again.
+      const existing = institutionId
+        ? await db.query(EXISTING_ACCOUNTS_SQL, [
+            familyId,
+            institutionId,
+            itemId,
+          ])
+        : { rows: [] };
+      const { fresh, matched } = splitAlreadyConnected(
+        accountsResp.data.accounts,
+        existing.rows as ExistingAccountRow[],
+      );
+      if (fresh.length === 0 && matched.length > 0) {
+        // Nothing new: drop the extra connection at Plaid and keep the
+        // one already here.
+        try {
+          await client.itemRemove({ access_token: accessToken });
+        } catch (err) {
+          console.warn(
+            "Plaid itemRemove for a duplicate link failed:",
+            plaidErrorPayload(err),
+          );
+        }
+        res.status(200).json({
+          itemId: matched[0].plaid_item_id,
+          added: 0,
+          alreadyConnected: matched.length,
+        });
+        return;
+      }
+
       await db.query("BEGIN");
 
       const itemRow = await db.query(
@@ -191,21 +252,16 @@ router.post(
           familyId,
           itemId,
           encrypt(accessToken),
-          body.institution?.institution_id ?? null,
+          institutionId,
           body.institution?.name ?? null,
         ],
       );
       const plaidItemDbId = itemRow.rows[0].id as string;
 
-      const accountsResp = await client.accountsGet({
-        access_token: accessToken,
-      });
       const institutionName =
-        body.institution?.name ??
-        accountsResp.data.item.institution_id ??
-        "Linked account";
+        body.institution?.name ?? institutionId ?? "Linked account";
 
-      for (const acct of accountsResp.data.accounts) {
+      for (const acct of fresh) {
         const balance = acct.balances.current ?? acct.balances.available ?? 0;
         await db.query(
           `INSERT INTO bank_accounts
@@ -251,7 +307,11 @@ router.post(
         console.warn("Initial Plaid transaction sync failed:", err);
       }
 
-      res.status(201).json({ itemId: plaidItemDbId });
+      res.status(201).json({
+        itemId: plaidItemDbId,
+        added: fresh.length,
+        alreadyConnected: matched.length,
+      });
     } catch (err) {
       await db.query("ROLLBACK").catch(() => {});
       console.error("Plaid exchange error:", plaidErrorPayload(err));
