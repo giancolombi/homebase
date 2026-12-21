@@ -325,6 +325,68 @@ test.describe("Family money dashboard", () => {
     ).toBeVisible();
   });
 
+  // A bill spotted in last year's history is a guess. It stays out of our
+  // list and the total until we add it, and a dismissed one stays gone.
+  test("last year's bills are suggestions we can add or dismiss", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    const { checking } = await seedHousehold(page);
+    await addTransaction(
+      page,
+      checking,
+      subMonths(today, 11),
+      -1400,
+      "GENERAL_SERVICES",
+      "State Farm annual premium",
+    );
+    await addTransaction(
+      page,
+      checking,
+      subMonths(today, 10),
+      -600,
+      "GOVERNMENT_AND_NON_PROFIT",
+      "IRS estimated tax",
+    );
+    await openDashboard(page);
+    const section = page.getByTestId("money-section-4");
+    const suggestions = section.getByRole("button", {
+      name: /from last year may come round again/,
+    });
+    const bills = section.getByRole("list", { name: "Bills from last year" });
+
+    // Neither bill is in our list or the total.
+    await expect(page.getByTestId("upcoming-total")).toHaveCount(0);
+    await expect(suggestions).toHaveText(
+      "2 bills from last year may come round again",
+    );
+    await suggestions.click();
+    await expect(bills.getByRole("listitem")).toHaveCount(2);
+
+    // Dismiss one.
+    await section
+      .getByRole("button", { name: "Dismiss State Farm annual premium" })
+      .click();
+    await expect(bills.getByRole("listitem")).toHaveCount(1);
+
+    // Add the other: the form opens filled in, and the cost becomes ours.
+    await section
+      .getByRole("button", { name: "Add IRS estimated tax to our costs" })
+      .click();
+    await expect(page.getByLabel("What is it?")).toHaveValue(
+      "IRS estimated tax",
+    );
+    await expect(page.getByLabel("Amount", { exact: true })).toHaveValue("600");
+    await page.getByRole("button", { name: "Save cost" }).click();
+    await expect(page.getByTestId("upcoming-total")).toHaveText("$600");
+    await expect(suggestions).toHaveCount(0);
+
+    // Both choices are still there after a reload.
+    await openDashboard(page);
+    await expect(page.getByTestId("upcoming-total")).toHaveText("$600");
+    await expect(suggestions).toHaveCount(0);
+  });
+
   test("keeps our own upcoming costs and the protection checklist", async ({
     page,
   }) => {

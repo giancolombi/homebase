@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,10 +31,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { money } from "@/lib/labels";
+import type { UpcomingCost } from "@/lib/planning/cashflow";
 import { addMonthsToMonth, monthOf } from "@/lib/planning/dates";
 import type { Dashboard } from "@/lib/planning/model";
+import { cn } from "@/lib/utils";
 import { itemsOfKind, usePlanningStore } from "@/store/planningStore";
-import type { PlannedCost, PlannedCostCategory } from "@/types/planning";
+import type {
+  PlannedCost,
+  PlannedCostCategory,
+  PlanSettings,
+} from "@/types/planning";
 
 import { parseAmount, saving } from "./formHelpers";
 import { EmptyNote, Section } from "./shared";
@@ -51,23 +57,57 @@ function costCategoryLabel(id?: string): string {
   return COST_CATEGORIES.find((c) => c.id === id)?.label ?? id ?? "";
 }
 
+/**
+ * Stop suggesting a bill from last year's history, because the family added
+ * it to their own costs or dismissed it.
+ */
+function useHideSuggestion() {
+  const items = usePlanningStore((s) => s.items);
+  const add = usePlanningStore((s) => s.add);
+  const update = usePlanningStore((s) => s.update);
+  return (key: string) => {
+    const settings = itemsOfKind<PlanSettings>(items, "setting")[0];
+    const hiddenCosts = [...(settings?.data.hiddenCosts ?? []), key];
+    return settings
+      ? update<PlanSettings>(settings.id, { ...settings.data, hiddenCosts })
+      : add<PlanSettings>("setting", { hiddenCosts });
+  };
+}
+
 interface DialogProps {
   /** The saved cost being edited, or null to add a new one. */
   editingId: string | null;
+  /** A bill from last year's history to start the form from. */
+  suggestion?: UpcomingCost;
   today: string;
   onClose: () => void;
 }
 
-function PlannedCostDialog({ editingId, today, onClose }: DialogProps) {
+function PlannedCostDialog({
+  editingId,
+  suggestion,
+  today,
+  onClose,
+}: DialogProps) {
   const items = usePlanningStore((s) => s.items);
   const add = usePlanningStore((s) => s.add);
   const update = usePlanningStore((s) => s.update);
+  const hideSuggestion = useHideSuggestion();
   // Mounted fresh each time it opens, so the form starts from what's saved.
-  const existing = editingId
+  const saved = editingId
     ? itemsOfKind<PlannedCost>(items, "planned_cost").find(
         (i) => i.id === editingId,
       )?.data
     : undefined;
+  const existing: PlannedCost | undefined =
+    saved ??
+    (suggestion && {
+      label: suggestion.label,
+      category: "other",
+      amount: suggestion.amount,
+      month: suggestion.month,
+      repeatsYearly: true,
+    });
   const [label, setLabel] = useState(existing?.label ?? "");
   const [category, setCategory] = useState<PlannedCostCategory>(
     existing?.category ?? "travel",
@@ -92,9 +132,11 @@ function PlannedCostDialog({ editingId, today, onClose }: DialogProps) {
       month,
       repeatsYearly,
     };
-    const ok = await saving(() =>
-      editingId ? update(editingId, data) : add("planned_cost", data),
-    );
+    const ok = await saving(async () => {
+      if (editingId) await update(editingId, data);
+      else await add("planned_cost", data);
+      if (suggestion?.key) await hideSuggestion(suggestion.key);
+    });
     if (ok) onClose();
   };
 
@@ -184,11 +226,15 @@ function PlannedCostDialog({ editingId, today, onClose }: DialogProps) {
 
 export default function UpcomingSection({ d }: { d: Dashboard }) {
   const remove = usePlanningStore((s) => s.remove);
+  const hideSuggestion = useHideSuggestion();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [suggestion, setSuggestion] = useState<UpcomingCost>();
+  const [showSuggested, setShowSuggested] = useState(false);
 
-  const openDialog = (id: string | null) => {
+  const openDialog = (id: string | null, from?: UpcomingCost) => {
     setEditingId(id);
+    setSuggestion(from);
     setDialogOpen(true);
   };
 
@@ -228,13 +274,8 @@ export default function UpcomingSection({ d }: { d: Dashboard }) {
                 </TableCell>
                 <TableCell>
                   <span className="text-sm">{cost.label}</span>
-                  <Badge
-                    variant={cost.source === "ours" ? "secondary" : "outline"}
-                    className="ml-2"
-                  >
-                    {cost.source === "ours"
-                      ? costCategoryLabel(cost.category)
-                      : `Expected: ${cost.category}`}
+                  <Badge variant="secondary" className="ml-2">
+                    {costCategoryLabel(cost.category)}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
@@ -282,9 +323,69 @@ export default function UpcomingSection({ d }: { d: Dashboard }) {
         </Table>
       )}
 
+      {/* Guesses from last year's history. Never in the list or the total
+          above until the family adds one; dismissed ones stay gone. */}
+      {d.suggested.length > 0 && (
+        <div className="mt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-start text-left"
+            aria-expanded={showSuggested}
+            onClick={() => setShowSuggested((open) => !open)}
+          >
+            <ChevronDown className={cn(showSuggested && "rotate-180")} />
+            {d.suggested.length === 1
+              ? "1 bill from last year may come round again"
+              : `${d.suggested.length} bills from last year may come round again`}
+          </Button>
+          {showSuggested && (
+            <ul aria-label="Bills from last year" className="mt-2 space-y-2">
+              {d.suggested.map((cost, index) => (
+                <li
+                  key={`${cost.key}-${index}`}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted px-3 py-2 text-sm"
+                >
+                  {/* The words keep a readable width; the buttons drop to
+                      the next line before the name is squeezed. */}
+                  <span className="flex min-w-48 flex-1 items-center gap-3">
+                    <span className="text-muted-foreground">
+                      {cost.monthLabel}
+                    </span>
+                    <span className="min-w-0 flex-1 break-words">
+                      {cost.label}
+                    </span>
+                    <span className="tabular-nums">{money(cost.amount)}</span>
+                  </span>
+                  <span className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Add ${cost.label} to our costs`}
+                      onClick={() => openDialog(null, cost)}
+                    >
+                      Add
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Dismiss ${cost.label}`}
+                      onClick={() => saving(() => hideSuggestion(cost.key!))}
+                    >
+                      Dismiss
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {dialogOpen && (
         <PlannedCostDialog
           editingId={editingId}
+          suggestion={suggestion}
           today={d.periods.today}
           onClose={() => setDialogOpen(false)}
         />

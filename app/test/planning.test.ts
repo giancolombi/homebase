@@ -602,6 +602,41 @@ describe("big costs coming up", () => {
   });
 });
 
+describe("bills the family has already added or dismissed", () => {
+  const accounts = resolveAccounts([checking], []);
+
+  it("are not suggested again", () => {
+    const flows = classifyTransactions(
+      [
+        tx(
+          "chk",
+          "2030-08-14",
+          -1400,
+          "GENERAL_SERVICES",
+          "State Farm annual premium",
+        ),
+        tx(
+          "chk",
+          "2030-09-15",
+          -1800,
+          "GOVERNMENT_AND_NON_PROFIT",
+          "IRS estimated tax",
+        ),
+      ],
+      accounts,
+    );
+    const all = upcomingCosts(flows, [], TODAY_DAY);
+    expect(all.map((c) => c.key)).toEqual([
+      "state farm annual premium|08",
+      "irs estimated tax|09",
+    ]);
+    const left = upcomingCosts(flows, [], TODAY_DAY, "household", [
+      "state farm annual premium|08",
+    ]);
+    expect(left.map((c) => c.label)).toEqual(["IRS estimated tax"]);
+  });
+});
+
 describe("big costs with little history", () => {
   const accounts = resolveAccounts([checking], []);
 

@@ -105,6 +105,11 @@ export interface ProtectionItem {
 export interface PlanSettings {
   /** What the business should pay the household in a calendar year. */
   businessPayTarget?: number;
+  /**
+   * Bills spotted in last year's history that the family added to their own
+   * costs or dismissed, so they are not suggested again. See `UpcomingCost.key`.
+   */
+  hiddenCosts?: string[];
 }
 
 export interface YearSnapshot {
