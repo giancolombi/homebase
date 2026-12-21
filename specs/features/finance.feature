@@ -62,6 +62,14 @@ Feature: Finance — accounts, transactions, Plaid
     Then the toast says "Bank link expired" and asks the user to connect again
     And the user lands on /finance with the OAuth params stripped
 
+  Scenario: Plaid's window takes clicks, for a first and a second bank
+    Given the Manage Accounts dialog is open
+    When the user clicks any of the connect buttons
+    Then the dialog closes so Plaid's window is the only thing on screen that takes clicks
+    When the user finishes or closes Plaid
+    Then the dialog comes back, listing what is connected
+    And connecting a second bank straight away works the same way
+
   Scenario: Connect an investment or retirement account
     When the user clicks "Investments or retirement" in the Manage Accounts dialog
     Then `POST /api/plaid/link-token` is called with kind "investments"
