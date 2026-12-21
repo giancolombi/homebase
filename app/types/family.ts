@@ -109,6 +109,13 @@ export interface BankAccount {
   isFeatured: boolean;
   savingsGoal?: number;
   monthlyBalances: { month: string; balance: number }[];
+  /** From the bank, when linked: "depository", "credit", "loan", "investment". */
+  accountType?: string;
+  /** From the bank, when linked: "checking", "401k", "mortgage", … */
+  accountSubtype?: string;
+  /** Last digits of the account number, when linked. */
+  mask?: string;
+  plaidLinked?: boolean;
 }
 
 export interface Transaction {
@@ -118,6 +125,10 @@ export interface Transaction {
   amount: number;
   date: string;
   category: string;
+  /** The bank's finer-grained category, when it sends one. */
+  categoryDetailed?: string;
+  merchantName?: string;
+  pending?: boolean;
 }
 
 export interface FamilyData {

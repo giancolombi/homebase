@@ -26,8 +26,13 @@ import {
 import type { BankAccount } from "@/types/family";
 import { plaid, type PlaidItemResponse } from "@/lib/api";
 import { pullAllData } from "@/lib/sync";
+import {
+  clearPendingPlaidLink,
+  completePlaidLink,
+  savePendingPlaidLink,
+} from "@/lib/plaidLink";
 import { toast } from "@/hooks/use-toast";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 
 export function ManageBankAccountsDialog() {
   const [open, setOpen] = useState(false);
@@ -74,7 +79,10 @@ export function ManageBankAccountsDialog() {
     }
     try {
       setLinking(true);
-      const { linkToken } = await plaid.createLinkToken(familyId);
+      const { linkToken, expiration } = await plaid.createLinkToken(familyId);
+      // OAuth banks may send the browser away and back; park the token so
+      // PlaidOAuthReturn can resume Link after the redirect.
+      savePendingPlaidLink(linkToken, familyId, expiration);
       setLinkToken(linkToken);
     } catch (err) {
       toast({
@@ -96,32 +104,14 @@ export function ManageBankAccountsDialog() {
     ) => {
       if (!familyId) return;
       try {
-        await plaid.exchange(
+        const linked = await completePlaidLink(
           familyId,
           publicToken,
-          metadata.institution
-            ? {
-                institution_id: metadata.institution.institution_id,
-                name: metadata.institution.name,
-              }
-            : undefined,
+          metadata.institution,
         );
-        toast({
-          title: "Bank connected",
-          description: metadata.institution?.name
-            ? `Pulled accounts from ${metadata.institution.name}.`
-            : "Accounts and transactions synced.",
-        });
-        // Refresh local store from backend
-        await pullAllData(familyId, (patch) => useFamilyStore.setState(patch));
-        await refreshPlaidItems();
-      } catch (err) {
-        toast({
-          title: "Bank link failed",
-          description: (err as Error).message,
-          variant: "destructive",
-        });
+        if (linked) await refreshPlaidItems();
       } finally {
+        clearPendingPlaidLink();
         setLinkToken(null);
       }
     },
@@ -131,6 +121,9 @@ export function ManageBankAccountsDialog() {
   const { open: openPlaid, ready: plaidReady } = usePlaidLink({
     token: linkToken,
     onSuccess: onLinkSuccess,
+    // The parked token is deliberately NOT cleared here: an OAuth redirect
+    // must find it on return. It expires on its own and is replaced by the
+    // next link attempt.
     onExit: () => setLinkToken(null),
   });
 
@@ -187,10 +180,9 @@ export function ManageBankAccountsDialog() {
       institution: institution.trim(),
       balance: parsedBalance,
       isFeatured: false,
+      // History starts the month the account is added; no made-up months.
       monthlyBalances: [
-        { month: "2026-01", balance: parsedBalance },
-        { month: "2026-02", balance: parsedBalance },
-        { month: "2026-03", balance: parsedBalance },
+        { month: format(new Date(), "yyyy-MM"), balance: parsedBalance },
       ],
     };
 
