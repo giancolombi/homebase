@@ -96,3 +96,48 @@ export function liabilityDetails(
   }
   return details;
 }
+
+// --- Spotting an account that is already connected ---
+//
+// Plaid gives every connection new account ids, so the same login linked
+// twice cannot be matched by id. An account counts as already connected
+// when one at the same institution has the same last four digits, type and
+// subtype. Names are left out because they can be renamed here. Accounts
+// with no last four digits are never matched: skipping a real account
+// would be worse than showing one twice.
+
+export interface AccountIdentity {
+  mask?: string | null;
+  type?: string | null;
+  subtype?: string | null;
+}
+
+function identityKey(account: AccountIdentity): string | null {
+  if (!account.mask) return null;
+  return [account.mask, account.type ?? "", account.subtype ?? ""].join("|");
+}
+
+/**
+ * Splits the accounts of a new connection into the ones to add (`fresh`)
+ * and the already-connected accounts they duplicate (`matched`).
+ * `existing` must hold only accounts at the same institution.
+ */
+export function splitAlreadyConnected<
+  T extends AccountIdentity,
+  E extends AccountIdentity,
+>(incoming: T[], existing: E[]): { fresh: T[]; matched: E[] } {
+  const byKey = new Map<string, E>();
+  for (const account of existing) {
+    const key = identityKey(account);
+    if (key && !byKey.has(key)) byKey.set(key, account);
+  }
+  const fresh: T[] = [];
+  const matched: E[] = [];
+  for (const account of incoming) {
+    const key = identityKey(account);
+    const match = key ? byKey.get(key) : undefined;
+    if (match) matched.push(match);
+    else fresh.push(account);
+  }
+  return { fresh, matched };
+}

@@ -5,6 +5,7 @@ import {
   hasTransactionAccounts,
   isLinkKind,
   liabilityDetails,
+  splitAlreadyConnected,
   linkProductsFor,
 } from "./plaidProducts.js";
 
@@ -101,5 +102,53 @@ describe("liabilityDetails", () => {
     expect(
       liabilityDetails({ credit: null, mortgage: null, student: null }),
     ).toEqual([]);
+  });
+});
+
+describe("splitAlreadyConnected", () => {
+  const checking = { mask: "1234", type: "depository", subtype: "checking" };
+  const savings = { mask: "5678", type: "depository", subtype: "savings" };
+
+  it("adds nothing when the same login is connected again", () => {
+    const existing = [
+      { ...checking, plaid_item_id: "item-1" },
+      { ...savings, plaid_item_id: "item-1" },
+    ];
+    const result = splitAlreadyConnected([checking, savings], existing);
+    expect(result.fresh).toEqual([]);
+    expect(result.matched.map((m) => m.plaid_item_id)).toEqual([
+      "item-1",
+      "item-1",
+    ]);
+  });
+
+  it("adds only the accounts that are new", () => {
+    const brokerage = {
+      mask: "9012",
+      type: "investment",
+      subtype: "brokerage",
+    };
+    const result = splitAlreadyConnected([checking, brokerage], [checking]);
+    expect(result.fresh).toEqual([brokerage]);
+    expect(result.matched).toEqual([checking]);
+  });
+
+  it("treats the same last four digits on another kind of account as new", () => {
+    const card = { mask: "1234", type: "credit", subtype: "credit card" };
+    expect(splitAlreadyConnected([card], [checking]).fresh).toEqual([card]);
+  });
+
+  it("never matches an account that has no last four digits", () => {
+    const plan = { mask: null, type: "investment", subtype: "401k" };
+    const result = splitAlreadyConnected([plan], [plan]);
+    expect(result.fresh).toEqual([plan]);
+    expect(result.matched).toEqual([]);
+  });
+
+  it("adds everything when nothing is connected yet", () => {
+    expect(splitAlreadyConnected([checking, savings], []).fresh).toEqual([
+      checking,
+      savings,
+    ]);
   });
 });

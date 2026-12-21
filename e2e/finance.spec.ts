@@ -300,6 +300,55 @@ test.describe("Finance", () => {
     expect(exchanged).toEqual(["public-e2e-1", "public-e2e-2"]);
   });
 
+  // Regression: linking the same login twice listed every account twice.
+  // The server now keeps the first connection and reports nothing added.
+  test("says so when the bank is already connected", async ({ page }) => {
+    await signUpAndOnboard(page);
+
+    await page.route(
+      "https://cdn.plaid.com/link/v2/stable/link-initialize.js",
+      (route) =>
+        route.fulfill({
+          contentType: "application/javascript",
+          body: IFRAME_PLAID_SCRIPT,
+        }),
+    );
+    await page.route("**/api/plaid/link-token", (route) =>
+      route.fulfill({
+        json: {
+          linkToken: "link-sandbox-e2e-dup",
+          expiration: new Date(Date.now() + 30 * 60_000).toISOString(),
+        },
+      }),
+    );
+    await page.route("**/api/plaid/exchange", (route) =>
+      route.fulfill({
+        json: { itemId: "item-e2e-1", added: 0, alreadyConnected: 2 },
+      }),
+    );
+
+    await page.goto("/finance");
+    await page.getByRole("button", { name: /Manage Accounts/ }).click();
+    await page
+      .getByRole("dialog", { name: "Bank Account Connections" })
+      .getByRole("button", { name: /Connect a bank/ })
+      .click();
+    await page
+      .frameLocator("#plaid-link-iframe-1")
+      .getByRole("button", { name: "Continue" })
+      .click({ timeout: 10_000 });
+
+    await expect(
+      page.getByText("Already connected", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("E2E Bank is already linked, so nothing was added.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText("Bank connected")).toHaveCount(0);
+  });
+
   test("OAuth return with no stored link token asks to reconnect", async ({
     page,
   }) => {
