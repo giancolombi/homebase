@@ -20,11 +20,13 @@ import {
   Plus,
   Eye,
   EyeOff,
+  Home,
   Link as LinkIcon,
   RefreshCw,
+  TrendingUp,
 } from "lucide-react";
 import type { BankAccount } from "@/types/family";
-import { plaid, type PlaidItemResponse } from "@/lib/api";
+import { plaid, type PlaidItemResponse, type PlaidLinkKind } from "@/lib/api";
 import { pullAllData } from "@/lib/sync";
 import {
   clearPendingPlaidLink,
@@ -68,32 +70,38 @@ export function ManageBankAccountsDialog() {
 
   // Request a Plaid link_token when the dialog opens (tokens are short-lived,
   // ~30min, so we lazy-fetch on demand rather than on every mount).
-  const requestLinkToken = useCallback(async () => {
-    if (!familyId) {
-      toast({
-        title: "Finish onboarding first",
-        description: "You need a family before linking a bank.",
-        variant: "destructive",
-      });
-      return;
-    }
-    try {
-      setLinking(true);
-      const { linkToken, expiration } = await plaid.createLinkToken(familyId);
-      // OAuth banks may send the browser away and back; park the token so
-      // PlaidOAuthReturn can resume Link after the redirect.
-      savePendingPlaidLink(linkToken, familyId, expiration);
-      setLinkToken(linkToken);
-    } catch (err) {
-      toast({
-        title: "Could not start bank link",
-        description: (err as Error).message,
-        variant: "destructive",
-      });
-    } finally {
-      setLinking(false);
-    }
-  }, [familyId]);
+  const requestLinkToken = useCallback(
+    async (kind: PlaidLinkKind = "bank") => {
+      if (!familyId) {
+        toast({
+          title: "Finish onboarding first",
+          description: "You need a family before linking a bank.",
+          variant: "destructive",
+        });
+        return;
+      }
+      try {
+        setLinking(true);
+        const { linkToken, expiration } = await plaid.createLinkToken(
+          familyId,
+          kind,
+        );
+        // OAuth banks may send the browser away and back; park the token so
+        // PlaidOAuthReturn can resume Link after the redirect.
+        savePendingPlaidLink(linkToken, familyId, expiration);
+        setLinkToken(linkToken);
+      } catch (err) {
+        toast({
+          title: "Could not start bank link",
+          description: (err as Error).message,
+          variant: "destructive",
+        });
+      } finally {
+        setLinking(false);
+      }
+    },
+    [familyId],
+  );
 
   const onLinkSuccess = useCallback(
     async (
@@ -261,7 +269,7 @@ export function ManageBankAccountsDialog() {
           <Button
             variant="default"
             className="w-full"
-            onClick={requestLinkToken}
+            onClick={() => requestLinkToken("bank")}
             disabled={linking || !!linkToken}
           >
             <LinkIcon className="h-4 w-4 mr-1" />
@@ -273,6 +281,25 @@ export function ManageBankAccountsDialog() {
                   ? "Connect another bank"
                   : "Connect a bank"}
           </Button>
+          {/* A 401(k)-only or mortgage-only login needs its own kind of link. */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Button
+              variant="outline"
+              onClick={() => requestLinkToken("investments")}
+              disabled={linking || !!linkToken}
+            >
+              <TrendingUp className="h-4 w-4 mr-1" />
+              Investments or retirement
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => requestLinkToken("loans")}
+              disabled={linking || !!linkToken}
+            >
+              <Home className="h-4 w-4 mr-1" />
+              Mortgage or loan
+            </Button>
+          </div>
 
           {bankAccounts.length > 0 && (
             <p className="text-xs font-semibold text-muted-foreground uppercase pt-2">

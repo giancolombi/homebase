@@ -109,8 +109,9 @@ export function resolveAccounts(
       scope: meta?.scope ?? "household",
       group,
       isDebt: group === "debt",
-      apr: meta?.apr,
-      minPayment: meta?.minPayment,
+      // What we typed in wins; otherwise what the lender reports.
+      apr: meta?.apr ?? a.interestRate,
+      minPayment: meta?.minPayment ?? a.minimumPayment,
       mask: a.mask,
       plaidLinked: !!a.plaidLinked,
       accountType: a.accountType,

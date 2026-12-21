@@ -204,6 +204,23 @@ describe("account groups", () => {
     expect(a.group).toBe("hysa");
     expect(a.scope).toBe("business");
   });
+
+  it("uses the lender's rate and payment unless we typed our own", () => {
+    const reported = { ...mortgage, interestRate: 3.99, minimumPayment: 3141 };
+    const [fromLender] = resolveAccounts([reported], []);
+    expect(fromLender.apr).toBe(3.99);
+    expect(fromLender.minPayment).toBe(3141);
+
+    const [typed] = resolveAccounts(
+      [reported],
+      [{ accountId: "mtg", apr: 4.25, minPayment: 3200 }],
+    );
+    expect(typed.apr).toBe(4.25);
+    expect(typed.minPayment).toBe(3200);
+
+    const [unknown] = resolveAccounts([card], []);
+    expect(unknown.apr).toBeUndefined();
+  });
 });
 
 describe("classifying transactions", () => {

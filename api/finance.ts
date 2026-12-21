@@ -21,6 +21,8 @@ interface BankAccountRow {
   account_subtype: string | null;
   mask: string | null;
   plaid_account_id: string | null;
+  interest_rate?: string | number | null;
+  minimum_payment?: string | number | null;
 }
 
 function accountRowToDTO(row: BankAccountRow) {
@@ -39,6 +41,11 @@ function accountRowToDTO(row: BankAccountRow) {
     accountSubtype: row.account_subtype ?? undefined,
     mask: row.mask ?? undefined,
     plaidLinked: !!row.plaid_account_id,
+    // Reported by the lender through Plaid, where it shares them.
+    interestRate:
+      row.interest_rate == null ? undefined : Number(row.interest_rate),
+    minimumPayment:
+      row.minimum_payment == null ? undefined : Number(row.minimum_payment),
   };
 }
 

@@ -62,6 +62,28 @@ Feature: Finance — accounts, transactions, Plaid
     Then the toast says "Bank link expired" and asks the user to connect again
     And the user lands on /finance with the OAuth params stripped
 
+  Scenario: Connect an investment or retirement account
+    When the user clicks "Investments or retirement" in the Manage Accounts dialog
+    Then `POST /api/plaid/link-token` is called with kind "investments"
+    And Plaid Link opens asking for investment data, so a 401(k)-only login can connect
+    And the account's balance appears in the brokerage or retirement group on the money dashboard
+
+  Scenario: Connect a mortgage or loan
+    When the user clicks "Mortgage or loan" in the Manage Accounts dialog
+    Then `POST /api/plaid/link-token` is called with kind "loans"
+    And Plaid Link opens asking for loan details, so a mortgage-only login can connect
+
+  Scenario: A login with no bank or card accounts skips the transaction pull
+    Given a linked login that holds only investment or loan accounts
+    When sync runs
+    Then balances are refreshed and no transactions are requested
+
+  Scenario: Interest rates and payments come from the lender
+    Given a linked login with a credit card, mortgage or student loan
+    When sync runs
+    Then the account's interest rate and monthly payment are saved where the lender reports them
+    And a lender that reports neither does not fail the sync
+
   Scenario: Transactions sync incrementally via /transactions/sync
     When the user clicks the refresh icon on a linked Plaid item
     Then `POST /api/plaid/sync` runs

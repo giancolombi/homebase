@@ -3,7 +3,6 @@ import {
   Configuration,
   PlaidApi,
   PlaidEnvironments,
-  Products,
   CountryCode,
   type Transaction as PlaidTransaction,
   type RemovedTransaction,
@@ -14,6 +13,18 @@ import pool from "./db.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
 import { encrypt, decrypt } from "./lib/encryption.js";
 import { errorMessage } from "./lib/errors.js";
+import {
+  hasLiabilityAccounts,
+  hasTransactionAccounts,
+  isLinkKind,
+  liabilityDetails,
+  linkProductsFor,
+} from "./lib/plaidProducts.js";
+
+// Two years of history so the money dashboard can compare a period with the
+// same period last year. Plaid's default is 90 days, and the depth is fixed
+// when transactions are first pulled for a login.
+const TRANSACTION_DAYS = 730;
 
 // Plaid SDK errors carry .response.data with rich diagnostics — narrow safely.
 function plaidErrorPayload(err: unknown): unknown {
@@ -77,23 +88,44 @@ router.post(
   async (req: AuthRequest, res: Response) => {
     const familyId = await resolveFamilyId(req, res);
     if (!familyId) return;
+    // What is being connected: a bank or card (default), an investment or
+    // retirement account, or a mortgage or loan. See lib/plaidProducts.ts.
+    const kind = (req.body as { kind?: unknown }).kind ?? "bank";
+    if (!isLinkKind(kind)) {
+      res
+        .status(400)
+        .json({ error: "kind must be bank, investments or loans" });
+      return;
+    }
     try {
       const client = getClient();
       const redirectUri = process.env.PLAID_REDIRECT_URI || undefined;
       const webhook = process.env.PLAID_WEBHOOK_URL || undefined;
-      const resp = await client.linkTokenCreate({
+      const { products, additional_consented_products } = linkProductsFor(kind);
+      const request = {
         user: { client_user_id: req.user!.id },
         client_name: "Homebase",
-        products: [Products.Transactions],
-        // Two years of history so the money dashboard can compare a period
-        // with the same period last year. Plaid's default is 90 days, and
-        // the depth is fixed when a bank is first linked.
-        transactions: { days_requested: 730 },
+        products,
+        ...(kind === "bank"
+          ? { transactions: { days_requested: TRANSACTION_DAYS } }
+          : {}),
         country_codes: [CountryCode.Us],
         language: "en",
         ...(redirectUri ? { redirect_uri: redirectUri } : {}),
         ...(webhook ? { webhook } : {}),
-      });
+      };
+      const resp = await client
+        .linkTokenCreate({ ...request, additional_consented_products })
+        .catch((err) => {
+          // Plaid refuses the whole request if our account isn't approved
+          // for one of the extra products. The link itself only needs the
+          // first one, so ask again without the extras.
+          console.warn(
+            "Plaid link-token: retrying without extra consent:",
+            plaidErrorPayload(err),
+          );
+          return client.linkTokenCreate(request);
+        });
       res.json({
         linkToken: resp.data.link_token,
         expiration: resp.data.expiration,
@@ -324,20 +356,22 @@ router.delete(
 // authenticates by webhook signature (not yet verified; see TODO).
 // ---------------------------------------------------------------------------
 
+// Plaid's "new data is ready" notices, by product.
+const SYNC_WEBHOOKS: Record<string, string[] | undefined> = {
+  TRANSACTIONS: [
+    "SYNC_UPDATES_AVAILABLE",
+    "INITIAL_UPDATE",
+    "HISTORICAL_UPDATE",
+    "DEFAULT_UPDATE",
+  ],
+  HOLDINGS: ["DEFAULT_UPDATE"],
+  LIABILITIES: ["DEFAULT_UPDATE"],
+};
+
 router.post("/webhook", async (req, res) => {
   const { webhook_type, webhook_code, item_id } = req.body ?? {};
   res.status(200).json({ acknowledged: true });
-  if (webhook_type !== "TRANSACTIONS" || !item_id) return;
-  if (
-    ![
-      "SYNC_UPDATES_AVAILABLE",
-      "INITIAL_UPDATE",
-      "HISTORICAL_UPDATE",
-      "DEFAULT_UPDATE",
-    ].includes(webhook_code)
-  ) {
-    return;
-  }
+  if (!item_id || !SYNC_WEBHOOKS[webhook_type]?.includes(webhook_code)) return;
   try {
     const row = await pool.query(
       `SELECT id FROM plaid_items WHERE plaid_item_id = $1`,
@@ -381,12 +415,26 @@ async function syncItemTransactions(
   const modified: PlaidTransaction[] = [];
   const removed: RemovedTransaction[] = [];
 
+  // Map plaid_account_id -> bank_accounts.id for this item
+  const acctRows = await pool.query(
+    `SELECT id, plaid_account_id, family_id, account_type FROM bank_accounts
+     WHERE plaid_item_id = $1`,
+    [plaidItemDbId],
+  );
+  const accountTypes = acctRows.rows.map(
+    (r) => r.account_type as string | null,
+  );
+
   try {
-    let hasMore = true;
+    // A 401(k)-only or mortgage-only login has no transactions to pull.
+    let hasMore = hasTransactionAccounts(accountTypes);
     while (hasMore) {
       const resp = await client.transactionsSync({
         access_token: accessToken,
         cursor: cursor ?? undefined,
+        // Only read on the first pull for a login that wasn't linked as a
+        // bank; bank links set the depth when the link token is created.
+        ...(cursor ? {} : { options: { days_requested: TRANSACTION_DAYS } }),
       });
       added.push(...resp.data.added);
       modified.push(...resp.data.modified);
@@ -402,12 +450,6 @@ async function syncItemTransactions(
     throw err;
   }
 
-  // Map plaid_account_id -> bank_accounts.id for this item
-  const acctRows = await pool.query(
-    `SELECT id, plaid_account_id, family_id FROM bank_accounts
-     WHERE plaid_item_id = $1`,
-    [plaidItemDbId],
-  );
   const byPlaidAcct = new Map<string, { id: string; familyId: string }>();
   for (const r of acctRows.rows) {
     if (r.plaid_account_id) {
@@ -508,6 +550,26 @@ async function syncItemTransactions(
     throw err;
   } finally {
     db.release();
+  }
+
+  // Interest rates and monthly payments for cards and loans. Not every
+  // lender reports them, so a failure here never fails the sync.
+  if (hasLiabilityAccounts(accountTypes)) {
+    try {
+      const resp = await client.liabilitiesGet({ access_token: accessToken });
+      for (const detail of liabilityDetails(resp.data.liabilities)) {
+        await pool.query(
+          `UPDATE bank_accounts
+             SET interest_rate = COALESCE($2, interest_rate),
+                 minimum_payment = COALESCE($3, minimum_payment),
+                 updated_at = now()
+           WHERE plaid_account_id = $1`,
+          [detail.accountId, detail.interestRate, detail.minimumPayment],
+        );
+      }
+    } catch (err) {
+      console.warn("Plaid liabilities not available:", plaidErrorPayload(err));
+    }
   }
 
   return {
