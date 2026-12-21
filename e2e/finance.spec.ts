@@ -37,6 +37,57 @@ const FAKE_PLAID_SCRIPT = `
   };
 `;
 
+// A stand-in that draws its window the way the real loader does: a
+// full-screen iframe appended to <body>, with no pointer handling of its
+// own. Pressing Continue inside it finishes the link.
+const IFRAME_PLAID_SCRIPT = `
+  window.__plaidCreates = [];
+  window.Plaid = {
+    create(config) {
+      window.__plaidCreates.push({ token: config.token, receivedRedirectUri: null });
+      const n = window.__plaidCreates.length;
+      let frame = null;
+      const onMessage = (event) => {
+        if (!frame || event.source !== frame.contentWindow) return;
+        frame.style.display = "none";
+        config.onSuccess("public-e2e-" + n, {
+          institution: { institution_id: "ins_e2e", name: "E2E Bank" },
+        });
+      };
+      return {
+        open() {
+          frame = document.createElement("iframe");
+          frame.id = "plaid-link-iframe-" + n;
+          frame.title = "Plaid Link";
+          frame.srcdoc =
+            "<button style='position:fixed;top:50%;left:50%' " +
+            "onclick='parent.postMessage(&quot;done&quot;, &quot;*&quot;)'>Continue</button>";
+          Object.assign(frame.style, {
+            position: "fixed",
+            top: "0",
+            left: "0",
+            width: "100%",
+            height: "100%",
+            zIndex: "9999999999",
+            borderWidth: "0",
+            display: "block",
+          });
+          document.body.appendChild(frame);
+          window.addEventListener("message", onMessage);
+        },
+        exit() {
+          if (frame) frame.style.display = "none";
+        },
+        destroy() {
+          window.removeEventListener("message", onMessage);
+          if (frame) frame.remove();
+          frame = null;
+        },
+      };
+    },
+  };
+`;
+
 interface PlaidCreateRecord {
   token: string;
   receivedRedirectUri: string | null;
@@ -195,6 +246,58 @@ test.describe("Finance", () => {
         .toBe(1);
     }
     expect(kinds).toEqual(["bank", "investments", "loans"]);
+  });
+
+  // Regression: the Manage Accounts dialog stayed open underneath Plaid and
+  // locked the rest of the page, so clicks meant for Plaid landed on the
+  // dialog instead (toggling accounts) and the Plaid window looked frozen.
+  test("Plaid's window takes clicks, for a first and a second bank", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+
+    await page.route(
+      "https://cdn.plaid.com/link/v2/stable/link-initialize.js",
+      (route) =>
+        route.fulfill({
+          contentType: "application/javascript",
+          body: IFRAME_PLAID_SCRIPT,
+        }),
+    );
+    let tokens = 0;
+    await page.route("**/api/plaid/link-token", (route) =>
+      route.fulfill({
+        json: {
+          linkToken: `link-sandbox-e2e-${++tokens}`,
+          expiration: new Date(Date.now() + 30 * 60_000).toISOString(),
+        },
+      }),
+    );
+    const exchanged: string[] = [];
+    await page.route("**/api/plaid/exchange", async (route) => {
+      exchanged.push(route.request().postDataJSON().publicToken);
+      await route.fulfill({ json: { itemId: `item-e2e-${exchanged.length}` } });
+    });
+
+    await page.goto("/finance");
+    await page.getByRole("button", { name: /Manage Accounts/ }).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Bank Account Connections",
+    });
+
+    for (const n of [1, 2]) {
+      await dialog.getByRole("button", { name: /Connect a bank/ }).click();
+      // The dialog steps aside while Plaid is open…
+      await expect(dialog).toBeHidden();
+      await page
+        .frameLocator(`#plaid-link-iframe-${n}`)
+        .getByRole("button", { name: "Continue" })
+        .click({ timeout: 10_000 });
+      await expect.poll(() => exchanged.length).toBe(n);
+      // …and comes back afterwards, ready for the next bank.
+      await expect(dialog).toBeVisible();
+    }
+    expect(exchanged).toEqual(["public-e2e-1", "public-e2e-2"]);
   });
 
   test("OAuth return with no stored link token asks to reconnect", async ({

@@ -80,6 +80,9 @@ export function ManageBankAccountsDialog() {
         });
         return;
       }
+      // Step aside for Plaid. An open dialog locks the rest of the page,
+      // so clicks meant for Plaid's window would land on this dialog.
+      setOpen(false);
       try {
         setLinking(true);
         const { linkToken, expiration } = await plaid.createLinkToken(
@@ -96,6 +99,7 @@ export function ManageBankAccountsDialog() {
           description: (err as Error).message,
           variant: "destructive",
         });
+        setOpen(true);
       } finally {
         setLinking(false);
       }
@@ -121,6 +125,8 @@ export function ManageBankAccountsDialog() {
       } finally {
         clearPendingPlaidLink();
         setLinkToken(null);
+        // Back to the list, ready for the next bank.
+        setOpen(true);
       }
     },
     [familyId, refreshPlaidItems],
@@ -132,13 +138,16 @@ export function ManageBankAccountsDialog() {
     // The parked token is deliberately NOT cleared here: an OAuth redirect
     // must find it on return. It expires on its own and is replaced by the
     // next link attempt.
-    onExit: () => setLinkToken(null),
+    onExit: () => {
+      setLinkToken(null);
+      setOpen(true);
+    },
   });
 
-  // Auto-open Plaid Link as soon as the token is ready
+  // Open Plaid Link once the token is ready and this dialog is out of the way
   useEffect(() => {
-    if (linkToken && plaidReady) openPlaid();
-  }, [linkToken, plaidReady, openPlaid]);
+    if (linkToken && plaidReady && !open) openPlaid();
+  }, [linkToken, plaidReady, open, openPlaid]);
 
   const handleSync = async (itemId: string) => {
     if (!familyId) return;
