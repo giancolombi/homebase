@@ -9,6 +9,7 @@ import {
   type RemovedTransaction,
 } from "plaid";
 import { requireAuth, type AuthRequest } from "./auth.js";
+import { monthKey, monthlyBalancesUpsertSql } from "./lib/monthlyBalances.js";
 import pool from "./db.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
 import { encrypt, decrypt } from "./lib/encryption.js";
@@ -84,6 +85,10 @@ router.post(
         user: { client_user_id: req.user!.id },
         client_name: "Homebase",
         products: [Products.Transactions],
+        // Two years of history so the money dashboard can compare a period
+        // with the same period last year. Plaid's default is 90 days, and
+        // the depth is fixed when a bank is first linked.
+        transactions: { days_requested: 730 },
         country_codes: [CountryCode.Us],
         language: "en",
         ...(redirectUri ? { redirect_uri: redirectUri } : {}),
@@ -193,7 +198,7 @@ router.post(
             institutionName,
             balance,
             false,
-            JSON.stringify([]),
+            JSON.stringify([{ month: monthKey(), balance }]),
             plaidItemDbId,
             acct.account_id,
             acct.balances.iso_currency_code ?? null,
@@ -425,13 +430,15 @@ async function syncItemTransactions(
       await db.query(
         `INSERT INTO transactions
            (family_id, account_id, description, amount, date, category,
-            plaid_transaction_id, merchant_name, iso_currency_code, pending, payment_channel)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            plaid_transaction_id, merchant_name, iso_currency_code, pending, payment_channel,
+            category_detailed)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
          ON CONFLICT (plaid_transaction_id) DO UPDATE
            SET description = EXCLUDED.description,
                amount = EXCLUDED.amount,
                date = EXCLUDED.date,
                category = EXCLUDED.category,
+               category_detailed = EXCLUDED.category_detailed,
                merchant_name = EXCLUDED.merchant_name,
                iso_currency_code = EXCLUDED.iso_currency_code,
                pending = EXCLUDED.pending,
@@ -449,6 +456,7 @@ async function syncItemTransactions(
           tx.iso_currency_code ?? null,
           tx.pending,
           tx.payment_channel ?? null,
+          tx.personal_finance_category?.detailed ?? null,
         ],
       );
     }
@@ -471,10 +479,16 @@ async function syncItemTransactions(
         `UPDATE bank_accounts
            SET balance = $2,
                iso_currency_code = $3,
+               monthly_balances = ${monthlyBalancesUpsertSql("$4", "$2")},
                last_plaid_sync_at = now(),
                updated_at = now()
          WHERE plaid_account_id = $1`,
-        [acct.account_id, balance, acct.balances.iso_currency_code ?? null],
+        [
+          acct.account_id,
+          balance,
+          acct.balances.iso_currency_code ?? null,
+          monthKey(),
+        ],
       );
     }
 

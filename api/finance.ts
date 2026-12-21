@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import { requireAuth, type AuthRequest } from "./auth.js";
 import pool from "./db.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
+import { monthKey, monthlyBalancesUpsertSql } from "./lib/monthlyBalances.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -16,6 +17,10 @@ interface BankAccountRow {
   is_featured: boolean;
   savings_goal: string | number | null;
   monthly_balances: unknown[] | null;
+  account_type: string | null;
+  account_subtype: string | null;
+  mask: string | null;
+  plaid_account_id: string | null;
 }
 
 function accountRowToDTO(row: BankAccountRow) {
@@ -28,6 +33,12 @@ function accountRowToDTO(row: BankAccountRow) {
     savingsGoal:
       row.savings_goal === null ? undefined : Number(row.savings_goal),
     monthlyBalances: row.monthly_balances ?? [],
+    // Plaid's account type and subtype (absent on manual accounts) drive the
+    // dashboard's grouping; plaidLinked tells the UI the balance is synced.
+    accountType: row.account_type ?? undefined,
+    accountSubtype: row.account_subtype ?? undefined,
+    mask: row.mask ?? undefined,
+    plaidLinked: !!row.plaid_account_id,
   };
 }
 
@@ -77,7 +88,11 @@ router.post("/accounts", async (req: AuthRequest, res: Response) => {
         body.balance ?? 0,
         body.isFeatured ?? false,
         body.savingsGoal ?? null,
-        JSON.stringify(body.monthlyBalances ?? []),
+        JSON.stringify(
+          body.monthlyBalances ?? [
+            { month: monthKey(), balance: body.balance ?? 0 },
+          ],
+        ),
       ],
     );
     res.status(201).json(accountRowToDTO(r.rows[0]));
@@ -103,8 +118,18 @@ router.put("/accounts/:id", async (req: AuthRequest, res: Response) => {
   if (body.balance !== undefined) push("balance", body.balance);
   if (body.isFeatured !== undefined) push("is_featured", body.isFeatured);
   if (body.savingsGoal !== undefined) push("savings_goal", body.savingsGoal);
-  if (body.monthlyBalances !== undefined)
+  if (body.monthlyBalances !== undefined) {
     push("monthly_balances", JSON.stringify(body.monthlyBalances));
+  } else if (body.balance !== undefined) {
+    // A balance edit also records this month in the balance history.
+    values.push(monthKey(), body.balance);
+    const monthParam = "$" + (values.length - 1);
+    const balanceParam = "$" + values.length;
+    fields.push(
+      "monthly_balances = " +
+        monthlyBalancesUpsertSql(monthParam, balanceParam),
+    );
+  }
 
   if (fields.length === 0) {
     res.status(400).json({ error: "No fields to update" });
@@ -154,6 +179,9 @@ interface TransactionRow {
   amount: string | number;
   date: string;
   category: string | null;
+  category_detailed?: string | null;
+  merchant_name?: string | null;
+  pending?: boolean | null;
 }
 
 function txRowToDTO(row: TransactionRow) {
@@ -164,6 +192,9 @@ function txRowToDTO(row: TransactionRow) {
     amount: Number(row.amount),
     date: row.date,
     category: row.category,
+    categoryDetailed: row.category_detailed ?? undefined,
+    merchantName: row.merchant_name ?? undefined,
+    pending: row.pending ?? undefined,
   };
 }
 
@@ -173,7 +204,8 @@ router.get("/transactions", async (req: AuthRequest, res: Response) => {
   if (!familyId) return;
   try {
     const r = await pool.query(
-      `SELECT id, account_id, description, amount, date, category
+      `SELECT id, account_id, description, amount, date, category,
+              category_detailed, merchant_name, pending
        FROM transactions WHERE family_id = $1 ORDER BY date DESC`,
       [familyId],
     );

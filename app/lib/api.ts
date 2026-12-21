@@ -726,6 +726,10 @@ export interface BankAccountResponse {
   isFeatured: boolean;
   savingsGoal?: number;
   monthlyBalances: { month: string; balance: number }[];
+  accountType?: string;
+  accountSubtype?: string;
+  mask?: string;
+  plaidLinked?: boolean;
 }
 
 export interface TransactionResponse {
@@ -735,6 +739,9 @@ export interface TransactionResponse {
   amount: number;
   date: string;
   category: string;
+  categoryDetailed?: string;
+  merchantName?: string;
+  pending?: boolean;
 }
 
 export const finance = {
@@ -811,11 +818,16 @@ export interface PlaidItemResponse {
 }
 
 export const plaid = {
-  async createLinkToken(familyId: string): Promise<{ linkToken: string }> {
-    return request<{ linkToken: string }>(`/api/plaid/link-token`, {
-      method: "POST",
-      body: JSON.stringify({ familyId }),
-    });
+  async createLinkToken(
+    familyId: string,
+  ): Promise<{ linkToken: string; expiration?: string }> {
+    return request<{ linkToken: string; expiration?: string }>(
+      `/api/plaid/link-token`,
+      {
+        method: "POST",
+        body: JSON.stringify({ familyId }),
+      },
+    );
   },
   async exchange(
     familyId: string,
@@ -844,6 +856,49 @@ export const plaid = {
   },
   async removeItem(familyId: string, itemId: string): Promise<void> {
     return request(`/api/plaid/items/${itemId}?${qs({ familyId })}`, {
+      method: "DELETE",
+    });
+  },
+};
+
+// ---- Planning API (saved money-dashboard records) ----
+
+export interface PlanItemResponse {
+  id: string;
+  kind: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const planning = {
+  async list(familyId: string): Promise<PlanItemResponse[]> {
+    return request<PlanItemResponse[]>(
+      `/api/planning/items?${qs({ familyId })}`,
+    );
+  },
+  async create(
+    familyId: string,
+    kind: string,
+    data: object,
+  ): Promise<PlanItemResponse> {
+    return request<PlanItemResponse>(`/api/planning/items`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, kind, data }),
+    });
+  },
+  async update(
+    familyId: string,
+    id: string,
+    data: object,
+  ): Promise<PlanItemResponse> {
+    return request<PlanItemResponse>(`/api/planning/items/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ familyId, data }),
+    });
+  },
+  async remove(familyId: string, id: string): Promise<void> {
+    return request(`/api/planning/items/${id}?${qs({ familyId })}`, {
       method: "DELETE",
     });
   },

@@ -47,6 +47,21 @@ Feature: Finance — accounts, transactions, Plaid
     And the first transactions sync runs synchronously
     And the toast says "Bank connected"
 
+  Scenario: Resume Plaid Link after an OAuth bank redirect
+    Given the user clicked "Connect a bank" and a link token was issued
+    And the bank (an OAuth institution such as Chase) redirected the browser away
+    When the bank sends the browser back with `?oauth_state_id=…` on any signed-in route
+    Then Plaid Link re-opens with the same link token and the full return URL
+    When the user finishes Plaid Link with a public_token
+    Then `POST /api/plaid/exchange` runs and the toast says "Bank connected"
+    And the user lands on /finance with the OAuth params stripped
+
+  Scenario: OAuth bank redirect returns after the link token expired
+    Given no unexpired link token is stored in the browser
+    When the browser lands on a signed-in route with `?oauth_state_id=…`
+    Then the toast says "Bank link expired" and asks the user to connect again
+    And the user lands on /finance with the OAuth params stripped
+
   Scenario: Transactions sync incrementally via /transactions/sync
     When the user clicks the refresh icon on a linked Plaid item
     Then `POST /api/plaid/sync` runs

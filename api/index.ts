@@ -15,6 +15,7 @@ import mealsRouter from "./meals.js";
 import financeRouter from "./finance.js";
 import plaidRouter from "./plaid.js";
 import devicesRouter from "./devices.js";
+import planningRouter from "./planning.js";
 import { aasaHandler } from "./lib/aasa.js";
 
 const app = express();
@@ -75,6 +76,7 @@ app.use("/api/meals", mealsRouter);
 app.use("/api/finance", financeRouter);
 app.use("/api/plaid", plaidRouter);
 app.use("/api/devices", devicesRouter);
+app.use("/api/planning", planningRouter);
 
 // Apple App Site Association — enables iOS Universal Links to open the
 // native Homebase app instead of Safari for /accept-invite, /reset-password,

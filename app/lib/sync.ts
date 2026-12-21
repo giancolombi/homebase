@@ -199,6 +199,10 @@ export async function pullAllData(
         isFeatured: a.isFeatured,
         savingsGoal: a.savingsGoal,
         monthlyBalances: a.monthlyBalances ?? [],
+        accountType: a.accountType,
+        accountSubtype: a.accountSubtype,
+        mask: a.mask,
+        plaidLinked: a.plaidLinked,
       }));
     }
     if (transactionList) {
@@ -209,6 +213,9 @@ export async function pullAllData(
         amount: t.amount,
         date: t.date,
         category: t.category,
+        categoryDetailed: t.categoryDetailed,
+        merchantName: t.merchantName,
+        pending: t.pending,
       }));
     }
     if (eventList) {
