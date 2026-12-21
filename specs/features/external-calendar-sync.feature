@@ -134,6 +134,13 @@ Feature: External calendar sync (Google, Outlook, Apple)
     And `synced_calendar_events` rows under the Google connection are deleted
     And the eventkit/sync response includes `pausedProviders: ["google"]`
 
+  Scenario: Syncing a phone calendar from the web does nothing, without an error
+    Given a family member's phone has pushed its calendar (an "eventkit" connection)
+    When the web app asks the server to sync that connection, as it does for every connection on load
+    Then the server answers with zero events synced and no error
+    And it does not try to read a token, because a phone calendar has none on the server
+    And the connection stays connected with no sync error
+
   Scenario: Source-to-provider matching for pause
     Given EventKit returns events whose sourceTitle includes (case-insensitive):
       | source            | provider paused |

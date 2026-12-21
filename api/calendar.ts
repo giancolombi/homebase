@@ -471,7 +471,7 @@ router.post(
       // Only members of the connection's family may trigger a sync (which
       // refreshes and decrypts the stored provider tokens).
       const connLookup = await pool.query(
-        `SELECT family_id FROM calendar_connections WHERE id = $1`,
+        `SELECT family_id, provider FROM calendar_connections WHERE id = $1`,
         [connectionId],
       );
       if (connLookup.rows.length === 0) {
@@ -480,6 +480,21 @@ router.post(
       }
       if (!(await isFamilyMember(req.user!.id, connLookup.rows[0].family_id))) {
         res.status(403).json({ error: "Not a member of this family" });
+        return;
+      }
+
+      // A phone's calendar is pushed up by the phone (POST /eventkit/sync).
+      // The server holds no token for it, only a placeholder, so there is
+      // nothing to pull and nothing to decrypt. Trying used to fail with
+      // "Malformed ciphertext" and store that as the connection's error;
+      // clear any such leftover.
+      if (connLookup.rows[0].provider === "eventkit") {
+        await pool.query(
+          `UPDATE calendar_connections SET sync_error = NULL
+           WHERE id = $1 AND sync_error IS NOT NULL`,
+          [connectionId],
+        );
+        res.json({ syncedCount: 0 });
         return;
       }
 
