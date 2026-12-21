@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import { requireAuth, type AuthRequest } from "./auth.js";
 import pool from "./db.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
+import { isPlanItemKind, validatePlanData } from "./lib/planItems.js";
 
 // Saved planning records for the family money dashboard. One generic
 // resource: each item has a `kind` and a JSON `data` object whose shape the
@@ -9,21 +10,6 @@ import { resolveFamilyId } from "./lib/familyAuth.js";
 
 const router = Router();
 router.use(requireAuth);
-
-export const PLAN_ITEM_KINDS = [
-  "goal",
-  "budget",
-  "planned_cost",
-  "protection",
-  "account_meta",
-  "setting",
-  "snapshot",
-] as const;
-
-export type PlanItemKind = (typeof PLAN_ITEM_KINDS)[number];
-
-// express.json() caps the whole body at 100kb; keep data under that.
-const MAX_DATA_BYTES = 90_000;
 
 interface PlanItemRow {
   id: string;
@@ -41,24 +27,6 @@ function rowToDTO(row: PlanItemRow) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
-
-export function isPlanItemKind(value: unknown): value is PlanItemKind {
-  return (
-    typeof value === "string" &&
-    (PLAN_ITEM_KINDS as readonly string[]).includes(value)
-  );
-}
-
-/** Returns an error message, or null when `data` is acceptable. */
-export function validatePlanData(data: unknown): string | null {
-  if (data === null || typeof data !== "object" || Array.isArray(data)) {
-    return "data must be an object";
-  }
-  if (JSON.stringify(data).length > MAX_DATA_BYTES) {
-    return "data is too large";
-  }
-  return null;
 }
 
 // GET /api/planning/items?familyId=...&kind=...

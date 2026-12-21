@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { monthKey, monthlyBalancesUpsertSql } from "./monthlyBalances.js";
-import { isPlanItemKind, validatePlanData } from "../planning.js";
+import { isPlanItemKind, validatePlanData } from "./planItems.js";
 
 describe("plan item validation", () => {
   it("accepts only the known kinds", () => {
