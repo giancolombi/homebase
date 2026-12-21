@@ -110,6 +110,11 @@ export interface PlanSettings {
    * costs or dismissed, so they are not suggested again. See `UpcomingCost.key`.
    */
   hiddenCosts?: string[];
+  /**
+   * "Worth a talk" lines the family has dismissed, each for one calendar
+   * year. See `flagKey` in lib/planning/model.
+   */
+  hiddenFlags?: string[];
 }
 
 export interface YearSnapshot {

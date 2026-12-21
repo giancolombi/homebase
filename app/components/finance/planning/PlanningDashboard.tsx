@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Info, MessageCircleWarning } from "lucide-react";
+import { Info, MessageCircleWarning, X } from "lucide-react";
 
 import { Accordion } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { toast } from "@/hooks/use-toast";
 import { money, percent, signedMoney } from "@/lib/labels";
 import { VIEW_MODES, defaultMode } from "@/lib/planning/dates";
 import type { ViewMode } from "@/lib/planning/dates";
-import { buildDashboard } from "@/lib/planning/model";
+import { buildDashboard, flagKey } from "@/lib/planning/model";
 import type { DashboardInput } from "@/lib/planning/model";
 import { useFamilyStore } from "@/store/familyStore";
 import { itemsOfKind, usePlanningStore } from "@/store/planningStore";
@@ -24,6 +25,7 @@ import type {
 import BusinessSection from "./BusinessSection";
 import CashFlowSection from "./CashFlowSection";
 import FlowChart from "./FlowChart";
+import { saving } from "./formHelpers";
 import GoalsSection from "./GoalsSection";
 import PeriodSection from "./PeriodSection";
 import ProtectionSection from "./ProtectionSection";
@@ -40,6 +42,8 @@ export default function PlanningDashboard() {
   const members = useFamilyStore((s) => s.members);
   const items = usePlanningStore((s) => s.items);
   const load = usePlanningStore((s) => s.load);
+  const add = usePlanningStore((s) => s.add);
+  const update = usePlanningStore((s) => s.update);
 
   // Everything is worked out from today's date; nothing is hard-coded.
   const today = useMemo(() => new Date(), []);
@@ -82,6 +86,36 @@ export default function PlanningDashboard() {
 
   // The chart's title already says when goals don't fit.
   const flags = d.flags.filter((f) => f.id !== "goals-over");
+
+  // A dismissed line stays away for the rest of the calendar year.
+  const year = d.periods.currentYear;
+  const saveHiddenFlags = (hiddenFlags: string[]) => {
+    const settings = itemsOfKind<PlanSettings>(items, "setting")[0];
+    return saving(() =>
+      settings
+        ? update<PlanSettings>(settings.id, { ...settings.data, hiddenFlags })
+        : add<PlanSettings>("setting", { hiddenFlags }),
+    );
+  };
+  const dismissFlag = (id: string) =>
+    saveHiddenFlags([
+      ...(input.settings.hiddenFlags ?? []).filter((key) =>
+        key.endsWith(`@${year}`),
+      ),
+      flagKey(id, year),
+    ]);
+  const showAgain = d.dismissedFlags > 0 && (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="justify-start text-left text-muted-foreground"
+      onClick={() => saveHiddenFlags([])}
+    >
+      {d.dismissedFlags} "Worth a talk"{" "}
+      {d.dismissedFlags === 1 ? "line" : "lines"} dismissed for {year}. Show
+      again
+    </Button>
+  );
 
   return (
     <div className="space-y-4 md:space-y-6">
@@ -138,28 +172,43 @@ export default function PlanningDashboard() {
 
       <FlowChart d={d} />
 
-      {flags.length > 0 && (
+      {flags.length > 0 ? (
         <Card className="border-amber-500/40">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Worth a talk</CardTitle>
           </CardHeader>
-          <CardContent>
-            <ul className="space-y-2">
+          <CardContent className="space-y-1">
+            <ul aria-label="Worth a talk">
               {flags.map((flag) => (
-                <li key={flag.id} className="flex items-start gap-2">
+                <li key={flag.id} className="flex items-center gap-2">
                   {flag.level === "talk" ? (
-                    <MessageCircleWarning className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <MessageCircleWarning className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   ) : (
-                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <Info className="h-4 w-4 shrink-0 text-muted-foreground" />
                   )}
-                  <p className="text-sm text-foreground" title={flag.detail}>
+                  <p
+                    className="min-w-0 flex-1 text-sm text-foreground"
+                    title={flag.detail}
+                  >
                     {flag.title}
                   </p>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground"
+                    aria-label={`Dismiss: ${flag.title}`}
+                    onClick={() => dismissFlag(flag.id)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
                 </li>
               ))}
             </ul>
+            {showAgain}
           </CardContent>
         </Card>
+      ) : (
+        showAgain
       )}
 
       <Accordion type="multiple" className="space-y-3">

@@ -194,3 +194,20 @@ Feature: Family money dashboard
 
   Scenario: Things worth a talk are flagged
     Then idle cash, bank fees, unused accounts and high-interest debt are listed under "Worth a talk" when they apply
+
+  Scenario: Repeated lines under "Worth a talk" are grouped
+    Given two debts have no interest rate saved
+    Then "Worth a talk" shows one line, "Add the interest rate for 2 debts", not one line for each debt
+    And accounts that have gone quiet share one line in the same way
+
+  Scenario: A line under "Worth a talk" can be dismissed
+    When the user dismisses a line under "Worth a talk"
+    Then the line is gone and stays gone after the page is reloaded
+    And it comes back at the start of the next calendar year if it still applies
+    When the user chooses to show the dismissed lines again
+    Then the line is back
+
+  Scenario: Money moved between our own accounts is not an expense
+    Given a transfer from checking to savings and a payment from checking to a credit card
+    Then neither is listed under "Expenses by Category" on the "Accounts and spending" tab
+    And the card payment is not counted as a bill on the dashboard, including for a card added by hand

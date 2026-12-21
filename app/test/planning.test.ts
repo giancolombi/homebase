@@ -20,6 +20,7 @@ import { getPeriods, monthsElapsed } from "@/lib/planning/dates";
 import { fundingPlan, goalProgress } from "@/lib/planning/goals";
 import {
   buildDashboard,
+  flagKey,
   protectionRows,
   snapshotNumbers,
 } from "@/lib/planning/model";
@@ -276,6 +277,25 @@ describe("classifying transactions", () => {
     expect(april.spending).toBe(300);
     expect(april.income).toBe(0);
     expect(april.byCategory.shopping).toBe(300);
+  });
+
+  it("does not count a payment to a hand-added credit card as a bill", () => {
+    const flows = classifyTransactions(
+      [
+        tx("visa", "2031-04-03", -300, "GENERAL_MERCHANDISE", "Bookshop"),
+        tx("chk", "2031-04-10", -300, "LOAN_PAYMENTS", "Visa card payment"),
+        tx("visa", "2031-04-11", 300, "LOAN_PAYMENTS", "Payment thank you"),
+      ],
+      // No account type: the card was typed in, not linked to a bank.
+      resolveAccounts([checking, account("visa", "Visa Credit Card", 500)], []),
+    );
+    const april = summarize(
+      flows,
+      { start: "2031-04-01", end: "2031-04-30", label: "April" },
+      "household",
+    );
+    expect(april.spending).toBe(300);
+    expect(april.byCategory.debt_payments ?? 0).toBe(0);
   });
 
   it("counts a mortgage payment into a linked loan as housing", () => {
@@ -727,6 +747,53 @@ describe("the whole dashboard", () => {
     expect(ids).toContain("high-apr:card");
     expect(ids).toContain("fees");
     expect(ids).not.toContain("high-apr:mtg");
+  });
+
+  it("makes one line for several debts with no interest rate", () => {
+    const d = buildDashboard({ ...input, metas: [], mode: "monthly" });
+    const missing = d.flags.filter((f) => f.id.startsWith("apr-missing"));
+    expect(missing).toHaveLength(1);
+    expect(missing[0].title).toBe("Add the interest rate for 2 debts");
+    expect(missing[0].detail).toContain("Rewards Card and Home Loan");
+  });
+
+  it("makes one line for several accounts that have gone quiet", () => {
+    const d = buildDashboard({
+      ...input,
+      transactions: [
+        ...input.transactions,
+        tx("card", "2030-12-10", -40, "GENERAL_MERCHANDISE", "Bookshop"),
+        tx("brk", "2030-11-02", -50, "TRANSFER_OUT", "Transfer out"),
+      ],
+      mode: "monthly",
+    });
+    const quiet = d.flags.filter((f) => f.id.startsWith("unused"));
+    expect(quiet).toHaveLength(1);
+    expect(quiet[0].title).toBe(
+      "2 accounts haven't been used in over 3 months",
+    );
+    expect(quiet[0].detail).toContain(
+      "Rewards Card (since Dec 2030) and Brokerage (since Nov 2030)",
+    );
+  });
+
+  it("leaves out a line the family dismissed, for that year only", () => {
+    const settings = {
+      ...input.settings,
+      hiddenFlags: [flagKey("fees", 2031)],
+    };
+    const d = buildDashboard({ ...input, settings, mode: "monthly" });
+    expect(d.flags.map((f) => f.id)).not.toContain("fees");
+    expect(d.dismissedFlags).toBe(1);
+
+    const nextYear = buildDashboard({
+      ...input,
+      settings,
+      today: new Date(2032, 0, 15),
+      mode: "monthly",
+    });
+    expect(nextYear.flags.map((f) => f.id)).toContain("fees");
+    expect(nextYear.dismissedFlags).toBe(0);
   });
 
   it("builds the protection checklist and flags stale reviews", () => {

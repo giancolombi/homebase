@@ -103,6 +103,17 @@ export interface BusinessView {
   payProgress: number | null;
 }
 
+/** How a dismissed "Worth a talk" line is remembered: for one year. */
+export function flagKey(id: string, year: number): string {
+  return `${id}@${year}`;
+}
+
+function listNames(names: string[]): string {
+  return names.length < 2
+    ? names.join("")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 export interface Flag {
   id: string;
   /** "talk" = worth a conversation; "note" = good to know. */
@@ -145,7 +156,10 @@ export interface Dashboard {
   funding: FundingPlan;
   protection: ProtectionRow[];
   business: BusinessView | null;
+  /** "Worth a talk" lines, without the ones dismissed this year. */
   flags: Flag[];
+  /** How many lines the family dismissed this year. */
+  dismissedFlags: number;
   hasTransactions: boolean;
 }
 
@@ -236,16 +250,25 @@ function buildFlags(args: {
   const flags: Flag[] = [];
   const { today } = args;
 
-  // High-interest debt, and debts with no rate entered.
-  for (const debt of args.accounts.filter((a) => a.isDebt && a.balance > 0)) {
-    if (debt.apr === undefined) {
-      flags.push({
-        id: `apr-missing:${debt.id}`,
-        level: "note",
-        title: `Add the interest rate for ${debt.name}`,
-        detail: "Without it we can't tell which debt to pay down first.",
-      });
-    } else if (debt.apr >= HIGH_INTEREST_APR) {
+  // High-interest debt, and debts with no rate entered. Several debts with
+  // no rate make one line, not one each.
+  const debts = args.accounts.filter((a) => a.isDebt && a.balance > 0);
+  const noRate = debts.filter((d) => d.apr === undefined);
+  if (noRate.length > 0) {
+    flags.push({
+      id: `apr-missing:${noRate.map((d) => d.id).join("+")}`,
+      level: "note",
+      title:
+        noRate.length === 1
+          ? `Add the interest rate for ${noRate[0].name}`
+          : `Add the interest rate for ${noRate.length} debts`,
+      detail: `${
+        noRate.length === 1 ? "" : `${listNames(noRate.map((d) => d.name))}. `
+      }Without it we can't tell which debt to pay down first.`,
+    });
+  }
+  for (const debt of debts) {
+    if (debt.apr !== undefined && debt.apr >= HIGH_INTEREST_APR) {
       flags.push({
         id: `high-apr:${debt.id}`,
         level: "talk",
@@ -300,17 +323,29 @@ function buildFlags(args: {
     const seen = lastActivity.get(t.accountId);
     if (!seen || day > seen) lastActivity.set(t.accountId, day);
   }
-  for (const account of args.accounts) {
+  const quiet = args.accounts.filter((account) => {
     const last = lastActivity.get(account.id);
-    if (last && last < quietCutoff) {
-      flags.push({
-        id: `unused:${account.id}`,
-        level: "note",
-        title: `${account.name} hasn't been used since ${monthLabel(monthOf(last))}`,
-        detail:
-          "If you no longer need it, closing it is one less thing to watch.",
-      });
-    }
+    return last !== undefined && last < quietCutoff;
+  });
+  if (quiet.length > 0) {
+    const since = (id: string) => monthLabel(monthOf(lastActivity.get(id)!));
+    flags.push({
+      id: `unused:${quiet.map((a) => a.id).join("+")}`,
+      level: "note",
+      title:
+        quiet.length === 1
+          ? `${quiet[0].name} hasn't been used since ${since(quiet[0].id)}`
+          : `${quiet.length} accounts haven't been used in over ${Math.round(
+              UNUSED_AFTER_DAYS / 30,
+            )} months`,
+      detail: `${
+        quiet.length === 1
+          ? ""
+          : `${listNames(quiet.map((a) => `${a.name} (since ${since(a.id)})`))}. `
+      }If you no longer need ${
+        quiet.length === 1 ? "it" : "them"
+      }, closing ${quiet.length === 1 ? "it" : "them"} is one less thing to watch.`,
+    });
   }
 
   if (!args.funding.fits) {
@@ -467,7 +502,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
     };
   }
 
-  const flags = buildFlags({
+  const allFlags = buildFlags({
     flows,
     household,
     accounts,
@@ -480,6 +515,10 @@ export function buildDashboard(input: DashboardInput): Dashboard {
     dataSince: history.since,
     today,
   });
+  const hiddenFlags = new Set(input.settings.hiddenFlags ?? []);
+  const flags = allFlags.filter(
+    (f) => !hiddenFlags.has(flagKey(f.id, periods.currentYear)),
+  );
 
   return {
     periods,
@@ -509,6 +548,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
     protection,
     business,
     flags,
+    dismissedFlags: allFlags.length - flags.length,
     hasTransactions: flows.length > 0,
   };
 }
