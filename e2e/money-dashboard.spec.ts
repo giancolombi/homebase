@@ -525,6 +525,96 @@ test.describe("Family money dashboard", () => {
     ).toBeVisible();
   });
 
+  test('groups "Worth a talk" lines and lets us dismiss them', async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    await seedHousehold(page);
+    await addAccount(page, "Car Loan", 9000);
+    await openDashboard(page);
+    const main = page.getByRole("main");
+    const talk = main.getByRole("list", { name: "Worth a talk" });
+
+    // The card and the car loan have no interest rate: one line, not two.
+    const rates = talk.getByText("Add the interest rate for 2 debts");
+    await expect(rates).toBeVisible();
+    await expect(talk.getByText(/Add the interest rate for \w+ /)).toHaveCount(
+      1,
+    );
+
+    const idle = main.getByText(/of cash is sitting idle/);
+    await expect(idle).toBeVisible();
+    await main
+      .getByRole("button", { name: /^Dismiss: About .* is sitting idle$/ })
+      .click();
+    await expect(idle).toHaveCount(0);
+
+    // It stays away after a reload, until we ask for it back.
+    await page.reload();
+    await expect(rates).toBeVisible();
+    await expect(idle).toHaveCount(0);
+    await main
+      .getByRole("button", { name: /1 "Worth a talk" line dismissed/ })
+      .click();
+    await expect(idle).toBeVisible();
+  });
+
+  test("does not count transfers or card payments as expenses", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    const { checking, savings, card } = await seedHousehold(page);
+    const day = lastThreeMonths()[2];
+    await addTransaction(
+      page,
+      checking,
+      day,
+      -500,
+      "TRANSFER_OUT",
+      "Transfer to savings",
+    );
+    await addTransaction(
+      page,
+      savings,
+      day,
+      500,
+      "TRANSFER_IN",
+      "Transfer from checking",
+    );
+    await addTransaction(
+      page,
+      checking,
+      day,
+      -700,
+      "LOAN_PAYMENTS",
+      "Visa card payment",
+    );
+    await addTransaction(
+      page,
+      card,
+      day,
+      700,
+      "LOAN_PAYMENTS",
+      "Payment thank you",
+    );
+    await openDashboard(page);
+    const main = page.getByRole("main");
+
+    // The payment to the hand-added card is not a bill: still $4,300 left.
+    await expect(page.getByTestId("monthly-leftover")).toHaveText("$4,300");
+
+    await page.getByRole("tab", { name: "Accounts and spending" }).click();
+    await expect(
+      main.getByRole("button", { name: /Food and drink/ }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("button", { name: /Transfers out/ }),
+    ).toHaveCount(0);
+    await expect(
+      main.getByRole("button", { name: /Loan payments/ }),
+    ).toHaveCount(0);
+  });
+
   test("shows plain words instead of bank codes", async ({ page }) => {
     await signUpAndOnboard(page);
     await seedHousehold(page);

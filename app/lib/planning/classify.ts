@@ -212,6 +212,15 @@ function isIncomeCategory(tx: Transaction): boolean {
 
 const PAIR_WINDOW_DAYS = 4;
 
+/** A credit card: by what the bank says, or by name when added by hand. */
+function isCard(account: PlanAccount): boolean {
+  return (
+    account.accountType === "credit" ||
+    account.accountSubtype === "credit card" ||
+    (!account.accountType && /\bcard\b/i.test(account.name))
+  );
+}
+
 function daysApart(a: string, b: string): number {
   return Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 }
@@ -304,13 +313,7 @@ export function classifyTransactions(
         );
         continue;
       }
-      if (
-        from.scope === to.scope &&
-        out &&
-        to.isDebt &&
-        to.accountType !== "credit" &&
-        to.accountSubtype !== "credit card"
-      ) {
+      if (from.scope === to.scope && out && to.isDebt && !isCard(to)) {
         // A loan payment (mortgage, car, student): a real monthly bill.
         // Card payments are skipped: the card's purchases are the spending.
         const category = budgetCategoryFor(tx);

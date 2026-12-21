@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useFamilyStore } from "@/store/familyStore";
+import { itemsOfKind, usePlanningStore } from "@/store/planningStore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,9 @@ import { ManageBankAccountsDialog } from "@/components/finance/ManageBankAccount
 import PlanningDashboard from "@/components/finance/planning/PlanningDashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { categoryLabel, moneyExact } from "@/lib/labels";
+import { resolveAccounts } from "@/lib/planning/accounts";
+import { classifyTransactions } from "@/lib/planning/classify";
+import type { AccountMeta } from "@/types/planning";
 import { monthLabel, parseDay } from "@/lib/planning/dates";
 
 const PIE_COLORS = [
@@ -49,12 +53,27 @@ export default function FinancePage() {
   const featured = bankAccounts.filter((a) => a.isFeatured);
   const others = bankAccounts.filter((a) => !a.isFeatured);
 
+  const planItems = usePlanningStore((s) => s.items);
+
   const expensesByCategory = useMemo(() => {
+    // Money moved between our own accounts, card payments and what the
+    // business pays the family are not expenses. The dashboard tab leaves
+    // them out the same way.
+    const metas = itemsOfKind<AccountMeta>(planItems, "account_meta").map(
+      (i) => i.data,
+    );
+    const notSpending = new Set(
+      classifyTransactions(transactions, resolveAccounts(bankAccounts, metas))
+        .filter((f) => f.kind !== "spending")
+        .map((f) => f.tx.id),
+    );
     const map: Record<
       string,
       { total: number; transactions: typeof transactions }
     > = {};
-    for (const t of transactions.filter((t) => t.amount < 0)) {
+    for (const t of transactions.filter(
+      (t) => t.amount < 0 && !notSpending.has(t.id),
+    )) {
       // Banks send codes like FOOD_AND_DRINK; show plain words instead.
       const label = categoryLabel(t.category);
       if (!map[label]) map[label] = { total: 0, transactions: [] };
@@ -62,7 +81,7 @@ export default function FinancePage() {
       map[label].transactions.push(t);
     }
     return Object.entries(map).sort((a, b) => b[1].total - a[1].total);
-  }, [transactions]);
+  }, [transactions, bankAccounts, planItems]);
 
   const pieData = expensesByCategory.map(([name, data]) => ({
     name,
