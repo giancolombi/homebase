@@ -53,7 +53,7 @@ export default function IngredientMatcher() {
           size="sm"
           onClick={addIngredient}
           disabled={!input.trim()}
-          className="h-8"
+          className="min-h-8"
         >
           <Search className="h-3 w-3" />
         </Button>

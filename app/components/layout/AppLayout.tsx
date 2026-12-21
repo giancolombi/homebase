@@ -76,7 +76,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <Avatar key={m.id} className="h-7 w-7 border-2 border-card">
                   <AvatarFallback
                     className={cn(
-                      "text-[10px] font-semibold text-primary-foreground",
+                      "text-[10px] font-semibold text-member-foreground",
                       MEMBER_COLORS[m.colorIndex] || "bg-muted",
                     )}
                   >
@@ -122,7 +122,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <Avatar key={m.id} className="h-7 w-7 border-2 border-card">
                   <AvatarFallback
                     className={cn(
-                      "text-[10px] font-semibold text-primary-foreground",
+                      "text-[10px] font-semibold text-member-foreground",
                       MEMBER_COLORS[m.colorIndex] || "bg-muted",
                     )}
                   >

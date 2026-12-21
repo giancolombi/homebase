@@ -230,7 +230,7 @@ export default function TasksPage() {
                         >
                           <AvatarFallback
                             className={cn(
-                              "text-[8px] md:text-[10px] font-bold text-primary-foreground",
+                              "text-[8px] md:text-[10px] font-bold text-member-foreground",
                               MEMBER_COLORS[m.colorIndex],
                             )}
                           >

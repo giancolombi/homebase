@@ -137,7 +137,7 @@ export default function FoodLabPanel() {
         <Button
           size="sm"
           variant="outline"
-          className="h-8"
+          className="min-h-8"
           onClick={handleSync}
           disabled={syncing}
           title="Sync from GitHub"
@@ -149,7 +149,7 @@ export default function FoodLabPanel() {
         <Button
           size="sm"
           variant="outline"
-          className="h-8"
+          className="min-h-8"
           onClick={() => setShowDietary(true)}
         >
           <Settings2 className="h-3.5 w-3.5" />

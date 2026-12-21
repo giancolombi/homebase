@@ -7,6 +7,11 @@ Feature: Meals — recipes, weekly plan, shopping list
     Given the user is signed in and has a family
     And the user is on /meals
 
+  Scenario: Tab labels stay inside their tabs on a small phone
+    Given the screen is 390px or 320px wide
+    Then "Weekly Plan", "FoodLab", "Recipes" and "Shopping" each sit inside their tab
+    And the page does not scroll sideways
+
   # ---- Recipes ------------------------------------------------------------
 
   Scenario: Empty recipe library shows the empty state

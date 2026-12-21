@@ -338,7 +338,7 @@ function DayView({
               <Avatar className="h-6 w-6 md:h-8 md:w-8 mx-auto mb-0.5">
                 <AvatarFallback
                   className={cn(
-                    "text-[8px] md:text-xs font-bold text-primary-foreground",
+                    "text-[8px] md:text-xs font-bold text-member-foreground",
                     MEMBER_COLORS[colorIdx],
                   )}
                 >

@@ -178,7 +178,7 @@ export default function SettingsPage() {
                   ) : (
                     <AvatarFallback
                       className={cn(
-                        "text-xs font-bold text-primary-foreground",
+                        "text-xs font-bold text-member-foreground",
                         MEMBER_COLORS[currentUser.colorIndex],
                       )}
                     >
@@ -221,7 +221,7 @@ export default function SettingsPage() {
                   <Avatar className="h-8 w-8">
                     <AvatarFallback
                       className={cn(
-                        "text-xs font-bold text-primary-foreground",
+                        "text-xs font-bold text-member-foreground",
                         MEMBER_COLORS[m.colorIndex],
                       )}
                     >
@@ -286,7 +286,7 @@ export default function SettingsPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-xs h-7 px-2"
+                        className="text-xs min-h-7 px-2"
                         disabled={sendingInvite === m.id}
                         onClick={() => handleSendInvite(m.email!, m.id)}
                       >
@@ -320,7 +320,7 @@ export default function SettingsPage() {
                 <Avatar className="h-8 w-8">
                   <AvatarFallback
                     className={cn(
-                      "text-xs font-bold text-primary-foreground",
+                      "text-xs font-bold text-member-foreground",
                       MEMBER_COLORS[m.colorIndex],
                     )}
                   >

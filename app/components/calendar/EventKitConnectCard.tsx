@@ -55,7 +55,7 @@ export default function EventKitConnectCard() {
             variant="ghost"
             onClick={ek.resync}
             disabled={ek.syncing}
-            className="h-7 px-2 text-xs"
+            className="min-h-7 px-2 text-xs"
           >
             {ek.syncing ? (
               <Loader2 className="h-3 w-3 animate-spin" />

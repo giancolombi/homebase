@@ -291,9 +291,10 @@ export function ManageBankAccountsDialog() {
                   : "Connect a bank"}
           </Button>
           {/* A 401(k)-only or mortgage-only login needs its own kind of link. */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
+              className="flex-auto"
               onClick={() => requestLinkToken("investments")}
               disabled={linking || !!linkToken}
             >
@@ -302,6 +303,7 @@ export function ManageBankAccountsDialog() {
             </Button>
             <Button
               variant="outline"
+              className="flex-auto"
               onClick={() => requestLinkToken("loans")}
               disabled={linking || !!linkToken}
             >
