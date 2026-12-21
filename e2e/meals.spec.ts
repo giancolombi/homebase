@@ -1,9 +1,31 @@
 import { test, expect } from "@playwright/test";
-import { signUpAndOnboard } from "./helpers";
+import { labelsOutsideTheirControl, signUpAndOnboard } from "./helpers";
 
 // Maps to scenarios in specs/features/meals.feature.
 
 test.describe("Meals", () => {
+  // Regression: "Weekly Plan" spilled out of its tab on a 320px phone.
+  test("tab labels stay inside their tabs on a small phone", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/meals");
+      await expect(
+        page.getByRole("tab", { name: "Weekly Plan" }),
+      ).toBeVisible();
+      expect(
+        await labelsOutsideTheirControl(page.getByRole("tab")),
+        `tabs at ${width}px`,
+      ).toEqual([]);
+      const fits = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+      expect(fits, `no sideways scroll at ${width}px`).toBe(true);
+    }
+  });
+
   test("add a recipe and see it in the Recipes tab", async ({ page }) => {
     await signUpAndOnboard(page);
     await page.goto("/meals");

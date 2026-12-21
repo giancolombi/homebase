@@ -88,6 +88,12 @@ Feature: Finance — accounts, transactions, Plaid
     Then `POST /api/plaid/link-token` is called with kind "loans"
     And Plaid Link opens asking for loan details, so a mortgage-only login can connect
 
+  Scenario: Button labels stay inside their buttons
+    Given the Manage Accounts dialog is open
+    Then every button label sits inside its button at desktop and phone widths
+    And "Investments or retirement" and "Mortgage or loan" share a row only when both fit
+    And a label twice as long wraps onto more lines and its button grows taller
+
   Scenario: A login with no bank or card accounts skips the transaction pull
     Given a linked login that holds only investment or loan accounts
     When sync runs

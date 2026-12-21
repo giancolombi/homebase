@@ -169,9 +169,9 @@ export function EditProfileDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
-          size="sm"
+          size="icon"
           variant="ghost"
-          className="h-7 w-7 p-0"
+          className="h-7 w-7"
           aria-label="Edit profile"
         >
           <Pencil className="h-3.5 w-3.5" />
@@ -196,7 +196,7 @@ export function EditProfileDialog() {
                 ) : (
                   <AvatarFallback
                     className={cn(
-                      "text-lg font-bold text-primary-foreground",
+                      "text-lg font-bold text-member-foreground",
                       MEMBER_COLORS[currentUser.colorIndex],
                     )}
                   >

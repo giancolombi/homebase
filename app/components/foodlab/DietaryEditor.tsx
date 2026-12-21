@@ -134,7 +134,7 @@ export default function DietaryEditor({ open, onOpenChange }: Props) {
                     size="sm"
                     variant="outline"
                     onClick={() => addCustom(member.id)}
-                    className="h-7 px-2"
+                    className="min-h-7 px-2"
                   >
                     <Plus className="h-3 w-3" />
                   </Button>

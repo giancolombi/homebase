@@ -113,11 +113,19 @@ export default function MealsPage() {
       </div>
 
       <Tabs defaultValue="plan" className="flex-1 flex flex-col">
-        <TabsList className="mx-4 md:mx-6 mt-3 grid grid-cols-4 md:w-fit md:grid-cols-4">
-          <TabsTrigger value="plan">Weekly Plan</TabsTrigger>
-          <TabsTrigger value="foodlab">FoodLab</TabsTrigger>
-          <TabsTrigger value="recipes">Recipes</TabsTrigger>
-          <TabsTrigger value="shopping">Shopping</TabsTrigger>
+        <TabsList className="mx-4 md:mx-6 mt-3 flex md:w-fit">
+          <TabsTrigger value="plan" className="flex-auto px-1 md:px-3">
+            Weekly Plan
+          </TabsTrigger>
+          <TabsTrigger value="foodlab" className="flex-auto px-1 md:px-3">
+            FoodLab
+          </TabsTrigger>
+          <TabsTrigger value="recipes" className="flex-auto px-1 md:px-3">
+            Recipes
+          </TabsTrigger>
+          <TabsTrigger value="shopping" className="flex-auto px-1 md:px-3">
+            Shopping
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent

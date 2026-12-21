@@ -82,7 +82,7 @@ export default function StepMembers({
             <Avatar className="h-9 w-9">
               <AvatarFallback
                 className={cn(
-                  "text-xs font-semibold text-primary-foreground",
+                  "text-xs font-semibold text-member-foreground",
                   MEMBER_COLORS[m.colorIndex],
                 )}
               >
@@ -114,7 +114,7 @@ export default function StepMembers({
               <Avatar className="h-9 w-9">
                 <AvatarFallback
                   className={cn(
-                    "text-xs font-semibold text-primary-foreground",
+                    "text-xs font-semibold text-member-foreground",
                     MEMBER_COLORS[m.colorIndex],
                   )}
                 >

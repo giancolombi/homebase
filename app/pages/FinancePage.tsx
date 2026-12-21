@@ -152,7 +152,7 @@ export default function FinancePage() {
                   <div
                     className={cn(
                       "flex items-center gap-1 text-sm font-semibold",
-                      isPositive ? "text-accent" : "text-destructive",
+                      isPositive ? "text-primary" : "text-destructive",
                     )}
                   >
                     {isPositive ? (
@@ -228,7 +228,7 @@ export default function FinancePage() {
                           />
                           <Button
                             size="sm"
-                            className="h-7 text-xs"
+                            className="min-h-7 text-xs"
                             onClick={() => handleSetGoal(account.id)}
                           >
                             Set

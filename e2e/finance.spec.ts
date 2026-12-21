@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signUpAndOnboard } from "./helpers";
+import { labelsOutsideTheirControl, signUpAndOnboard } from "./helpers";
 
 // Maps to scenarios in specs/features/finance.feature.
 //
@@ -347,6 +347,41 @@ test.describe("Finance", () => {
       }),
     ).toBeVisible();
     await expect(page.getByText("Bank connected")).toHaveCount(0);
+  });
+
+  // Regression: "Investments or retirement" spilled out of its button, because
+  // every button forced its label onto one line at a fixed height.
+  test("button labels stay inside their buttons", async ({ page }) => {
+    await signUpAndOnboard(page);
+    // The close button's only text is for screen readers.
+    const buttons = page
+      .getByRole("dialog")
+      .locator("button:not(:has(.sr-only))");
+
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/finance");
+      await page.getByRole("button", { name: /Manage Accounts/ }).click();
+      const investments = page.getByRole("button", {
+        name: "Investments or retirement",
+      });
+      await expect(investments).toBeVisible();
+      expect(
+        await labelsOutsideTheirControl(buttons),
+        `labels at ${width}px`,
+      ).toEqual([]);
+
+      // A label twice as long wraps and the button grows taller.
+      const before = (await investments.boundingBox())!.height;
+      await investments.evaluate((button) =>
+        button.append(" and every other account we hold elsewhere"),
+      );
+      expect(
+        await labelsOutsideTheirControl(buttons),
+        `long label at ${width}px`,
+      ).toEqual([]);
+      expect((await investments.boundingBox())!.height).toBeGreaterThan(before);
+    }
   });
 
   test("OAuth return with no stored link token asks to reconnect", async ({

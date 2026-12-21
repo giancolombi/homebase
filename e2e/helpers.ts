@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Generate a unique email for test isolation */
 export function uniqueEmail(): string {
@@ -95,4 +95,29 @@ export async function clearAuth(page: Page): Promise<void> {
     localStorage.removeItem("homebase-auth-token");
     localStorage.removeItem("homebase-family-data");
   });
+}
+
+/**
+ * The labels, among the given controls, whose text leaves the control that
+ * holds it. Text never leaves its component: an empty list is the pass.
+ */
+export async function labelsOutsideTheirControl(
+  controls: Locator,
+): Promise<string[]> {
+  return controls.evaluateAll((elements) =>
+    elements
+      .filter((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const text = range.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return (
+          text.left < box.left - 1 ||
+          text.right > box.right + 1 ||
+          text.top < box.top - 1 ||
+          text.bottom > box.bottom + 1
+        );
+      })
+      .map((element) => (element.textContent ?? "").trim()),
+  );
 }
