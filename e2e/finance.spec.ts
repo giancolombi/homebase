@@ -155,6 +155,48 @@ test.describe("Finance", () => {
     await expect(page).toHaveURL(/\/finance$/);
   });
 
+  // A 401(k)-only or mortgage-only login has no transactions, so Plaid needs
+  // to be asked for investments or loan details instead.
+  test("offers separate links for investments and for loans", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+
+    await page.route(
+      "https://cdn.plaid.com/link/v2/stable/link-initialize.js",
+      (route) =>
+        route.fulfill({
+          contentType: "application/javascript",
+          body: FAKE_PLAID_SCRIPT,
+        }),
+    );
+    const kinds: (string | undefined)[] = [];
+    await page.route("**/api/plaid/link-token", (route) => {
+      kinds.push(route.request().postDataJSON().kind);
+      return route.fulfill({
+        json: {
+          linkToken: `link-sandbox-e2e-${kinds.length}`,
+          expiration: new Date(Date.now() + 30 * 60_000).toISOString(),
+        },
+      });
+    });
+
+    for (const [button, kind] of [
+      ["Connect a bank", "bank"],
+      ["Investments or retirement", "investments"],
+      ["Mortgage or loan", "loans"],
+    ]) {
+      await page.goto("/finance");
+      await page.getByRole("button", { name: /Manage Accounts/ }).click();
+      await page.getByRole("button", { name: button }).click();
+      await expect.poll(() => kinds.at(-1)).toBe(kind);
+      await expect
+        .poll(() => page.evaluate(() => window.__plaidCreates?.length ?? 0))
+        .toBe(1);
+    }
+    expect(kinds).toEqual(["bank", "investments", "loans"]);
+  });
+
   test("OAuth return with no stored link token asks to reconnect", async ({
     page,
   }) => {

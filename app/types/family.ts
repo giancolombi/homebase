@@ -116,6 +116,9 @@ export interface BankAccount {
   /** Last digits of the account number, when linked. */
   mask?: string;
   plaidLinked?: boolean;
+  /** Percent a year and dollars a month, as the lender reports them. */
+  interestRate?: number;
+  minimumPayment?: number;
 }
 
 export interface Transaction {

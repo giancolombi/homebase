@@ -730,6 +730,8 @@ export interface BankAccountResponse {
   accountSubtype?: string;
   mask?: string;
   plaidLinked?: boolean;
+  interestRate?: number;
+  minimumPayment?: number;
 }
 
 export interface TransactionResponse {
@@ -817,15 +819,19 @@ export interface PlaidItemResponse {
   createdAt: string;
 }
 
+/** What a Plaid connection is for; each asks the bank for different data. */
+export type PlaidLinkKind = "bank" | "investments" | "loans";
+
 export const plaid = {
   async createLinkToken(
     familyId: string,
+    kind: PlaidLinkKind = "bank",
   ): Promise<{ linkToken: string; expiration?: string }> {
     return request<{ linkToken: string; expiration?: string }>(
       `/api/plaid/link-token`,
       {
         method: "POST",
-        body: JSON.stringify({ familyId }),
+        body: JSON.stringify({ familyId, kind }),
       },
     );
   },

@@ -67,6 +67,11 @@ Feature: Family money dashboard
     When the user opens the settings for a debt and saves its interest rate and minimum payment
     Then the debt shows that interest rate and minimum payment
     And debts are ordered from the highest interest rate to the lowest
+
+  Scenario: A debt's rate and payment are filled in when the lender reports them
+    Given a linked debt whose lender reports an interest rate and a monthly payment
+    Then the debt shows those without the user typing them
+    And values the user saves in the debt's settings take their place
     And a debt at 8% interest or more is flagged under "Worth a talk"
 
   # ---- 2. How the period went --------------------------------------------

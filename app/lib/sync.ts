@@ -203,6 +203,8 @@ export async function pullAllData(
         accountSubtype: a.accountSubtype,
         mask: a.mask,
         plaidLinked: a.plaidLinked,
+        interestRate: a.interestRate,
+        minimumPayment: a.minimumPayment,
       }));
     }
     if (transactionList) {
