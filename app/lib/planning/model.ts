@@ -132,8 +132,14 @@ export interface Dashboard {
   twelveMonths: MonthlyAverage;
   /** The monthly leftover that funds goals (three-month average). */
   leftover: number;
+  /** Big costs the family listed for the next 12 months. */
   upcoming: UpcomingCost[];
   upcomingTotal: number;
+  /**
+   * Bills spotted in last year's history that may come round again. Only a
+   * suggestion: not in `upcoming` or its total until the family adds one.
+   */
+  suggested: UpcomingCost[];
   activeGoals: GoalProgress[];
   closedGoals: GoalProgress[];
   funding: FundingPlan;
@@ -414,7 +420,15 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   const netWorthChange =
     endWorth !== null && startWorth !== null ? endWorth - startWorth : null;
 
-  const upcoming = upcomingCosts(flows, input.plannedCosts, today);
+  const costs = upcomingCosts(
+    flows,
+    input.plannedCosts,
+    today,
+    "household",
+    input.settings.hiddenCosts,
+  );
+  const upcoming = costs.filter((c) => c.source === "ours");
+  const suggested = costs.filter((c) => c.source === "expected");
 
   const allGoals = input.goals.map((g) =>
     goalProgress(g.id, g.data, accounts, today),
@@ -488,6 +502,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
     leftover: threeMonths.leftover,
     upcoming,
     upcomingTotal: upcoming.reduce((sum, c) => sum + c.amount, 0),
+    suggested,
     activeGoals,
     closedGoals,
     funding,

@@ -107,9 +107,20 @@ Feature: Family money dashboard
     Then "Summer trip" is listed under that month with its amount
     And it is still listed after the page is reloaded
 
-  Scenario: Yearly bills are expected again
+  Scenario: Last year's bills are suggestions, not part of our list
     Given a large bill was paid once in the last 12 months in a category that recurs
-    Then it is listed as expected in the same month of the coming 12 months
+    Then it is not in our list of costs and not in the 12-month total
+    And "1 bill from last year may come round again" is shown under the list
+
+  Scenario: Add a suggested bill to our costs
+    When the user opens the suggestions and clicks "Add" on a bill
+    Then the cost form opens filled in with its name, amount and month
+    And after saving it is listed as ours, counted in the total, and no longer suggested
+
+  Scenario: Dismiss a suggested bill
+    When the user clicks "Dismiss" on a suggested bill
+    Then it is no longer suggested
+    And it stays dismissed after the page is reloaded
 
   # ---- 5. Goals tracker --------------------------------------------------
 

@@ -241,6 +241,8 @@ export interface UpcomingCost {
   source: "ours" | "expected";
   /** Plan item id for costs the family added. */
   itemId?: string;
+  /** For an expected cost: its payee and month of the year, "payee|MM". */
+  key?: string;
   category?: string;
 }
 
@@ -271,13 +273,16 @@ function payeeKey(flow: Flow): string {
 /**
  * Big costs to expect over the next 12 months: ones the family added, plus
  * bills from the last year that are not monthly (yearly premiums, taxes,
- * renewals) and so are likely to come round again.
+ * renewals) and so are likely to come round again. The second kind is a
+ * guess: the dashboard only suggests it, and `hidden` lists the ones the
+ * family has already added or dismissed.
  */
 export function upcomingCosts(
   flows: Flow[],
   planned: { id: string; data: PlannedCost }[],
   today: string,
   scope: MoneyScope = "household",
+  hidden: string[] = [],
 ): UpcomingCost[] {
   const thisMonth = monthOf(today);
   const horizon = addMonthsToMonth(thisMonth, 12);
@@ -327,6 +332,8 @@ export function upcomingCosts(
     for (const flow of group) {
       const month = addMonthsToMonth(monthOf(flow.day), 12);
       if (month < thisMonth || month >= horizon) continue;
+      const key = `${payeeKey(flow)}|${month.slice(5)}`;
+      if (hidden.includes(key)) continue;
       costs.push({
         month,
         monthLabel: monthLabel(month),
@@ -334,6 +341,7 @@ export function upcomingCosts(
         amount: flow.value,
         source: "expected",
         category: budgetCategory(flow.category).label,
+        key,
       });
     }
   }
