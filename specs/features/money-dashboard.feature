@@ -68,6 +68,14 @@ Feature: Family money dashboard
     Then the debt shows that interest rate and minimum payment
     And debts are ordered from the highest interest rate to the lowest
 
+  Scenario: The debts table fits a phone screen
+    Given a debt with a saved interest rate and minimum payment
+    When the user opens "Where we stand today" on a phone
+    Then the table shows each debt and its balance
+    And the interest rate and minimum payment sit under the debt's name
+    And the table does not scroll sideways
+    And on a wider screen the interest rate and minimum payment keep their own columns
+
   Scenario: A debt's rate and payment are filled in when the lender reports them
     Given a linked debt whose lender reports an interest rate and a monthly payment
     Then the debt shows those without the user typing them

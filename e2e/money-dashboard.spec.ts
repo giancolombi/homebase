@@ -525,6 +525,48 @@ test.describe("Family money dashboard", () => {
     ).toBeVisible();
   });
 
+  test("the debts table fits a phone screen", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await seedHousehold(page);
+    await openDashboard(page);
+    await page
+      .getByRole("button", { name: "Settings for Visa Credit Card" })
+      .first()
+      .click();
+    await page.getByLabel("Interest rate (% a year)").fill("24.9");
+    await page.getByLabel("Minimum payment a month").fill("45");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const debt = page
+      .getByRole("main")
+      .getByRole("row", { name: /Visa Credit Card/ });
+    await expect(debt).toContainText("24.9%");
+    const rateColumn = page.getByRole("columnheader", {
+      name: "Interest rate",
+    });
+    const rateUnderName = debt.getByText("Rate 24.9%");
+
+    // On a wide screen the rate and the payment have their own columns.
+    await expect(rateColumn).toBeVisible();
+    await expect(rateUnderName).toBeHidden();
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await openDashboard(page);
+      // On a phone they sit under the name, and nothing scrolls sideways.
+      await expect(rateUnderName).toBeVisible();
+      await expect(debt.getByText("Minimum $45")).toBeVisible();
+      await expect(rateColumn).toBeHidden();
+      await expect
+        .poll(() =>
+          debt.evaluate((row) => {
+            const frame = row.closest("table")!.parentElement!;
+            return frame.scrollWidth - frame.clientWidth;
+          }),
+        )
+        .toBe(0);
+    }
+  });
+
   test("the spending table fits a phone screen", async ({ page }) => {
     await signUpAndOnboard(page);
     await seedHousehold(page);

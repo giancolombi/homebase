@@ -101,6 +101,22 @@ export function SubHeading({ children }: { children: ReactNode }) {
   return <h4 className="text-sm font-semibold text-foreground">{children}</h4>;
 }
 
+/**
+ * Figures from the columns a narrow table hides, on a line under the name.
+ * The table sits in an `@container` wrapper and hides those columns below
+ * the `@md` width.
+ */
+export function Folded({ parts }: { parts: string[] }) {
+  if (parts.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3 text-xs font-normal text-muted-foreground @md:hidden">
+      {parts.map((part) => (
+        <span key={part}>{part}</span>
+      ))}
+    </span>
+  );
+}
+
 export function EmptyNote({ children }: { children: ReactNode }) {
   return (
     <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">

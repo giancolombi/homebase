@@ -25,7 +25,7 @@ import { monthLabel } from "@/lib/planning/dates";
 import type { Dashboard } from "@/lib/planning/model";
 
 import AccountSettingsDialog from "./AccountSettingsDialog";
-import { EmptyNote, Section, Stat, SubHeading } from "./shared";
+import { EmptyNote, Folded, Section, Stat, SubHeading } from "./shared";
 
 function accountDetail(account: PlanAccount): string {
   const parts = [account.institution];
@@ -177,47 +177,63 @@ export default function StandSection({ d }: { d: Dashboard }) {
         {d.debts.length === 0 ? (
           <EmptyNote>No debts listed.</EmptyNote>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Debt</TableHead>
-                <TableHead className="text-right">Balance</TableHead>
-                <TableHead className="text-right">Interest rate</TableHead>
-                <TableHead className="text-right">Minimum payment</TableHead>
-                <TableHead className="w-8" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {d.debts.map((debt) => (
-                <TableRow key={debt.id}>
-                  <TableCell>
-                    <p className="text-sm">{debt.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {accountDetail(debt)}
-                    </p>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {money(debt.balance)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {debt.apr === undefined ? (
-                      <span className="text-muted-foreground">Not set</span>
-                    ) : (
-                      `${debt.apr}%`
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {debt.minPayment === undefined ? (
-                      <span className="text-muted-foreground">Not set</span>
-                    ) : (
-                      money(debt.minPayment)
-                    )}
-                  </TableCell>
-                  <TableCell>{settingsButton(debt)}</TableCell>
+          <div className="@container">
+            <Table className="@max-md:[&_td]:px-2 @max-md:[&_th]:px-2">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Debt</TableHead>
+                  <TableHead className="text-right">Balance</TableHead>
+                  <TableHead className="hidden text-right @md:table-cell">
+                    Interest rate
+                  </TableHead>
+                  <TableHead className="hidden text-right @md:table-cell">
+                    Minimum payment
+                  </TableHead>
+                  <TableHead className="w-8" />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {d.debts.map((debt) => (
+                  <TableRow key={debt.id}>
+                    <TableCell>
+                      <p className="text-sm">{debt.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {accountDetail(debt)}
+                      </p>
+                      <Folded
+                        parts={[
+                          debt.apr === undefined
+                            ? "Rate not set"
+                            : `Rate ${debt.apr}%`,
+                          debt.minPayment === undefined
+                            ? "Minimum not set"
+                            : `Minimum ${money(debt.minPayment)}`,
+                        ]}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {money(debt.balance)}
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums @md:table-cell">
+                      {debt.apr === undefined ? (
+                        <span className="text-muted-foreground">Not set</span>
+                      ) : (
+                        `${debt.apr}%`
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums @md:table-cell">
+                      {debt.minPayment === undefined ? (
+                        <span className="text-muted-foreground">Not set</span>
+                      ) : (
+                        money(debt.minPayment)
+                      )}
+                    </TableCell>
+                    <TableCell>{settingsButton(debt)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </div>
 

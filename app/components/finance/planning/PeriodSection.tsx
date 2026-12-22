@@ -28,19 +28,7 @@ import { cn } from "@/lib/utils";
 
 import BudgetDialog from "./BudgetDialog";
 import { useSaveSettings } from "./formHelpers";
-import { EmptyNote, Section, Stat, SubHeading } from "./shared";
-
-/** Figures from the columns a narrow table hides, under the name. */
-function Folded({ parts }: { parts: string[] }) {
-  if (parts.length === 0) return null;
-  return (
-    <span className="flex flex-wrap gap-x-3 text-xs font-normal text-muted-foreground @md:hidden">
-      {parts.map((part) => (
-        <span key={part}>{part}</span>
-      ))}
-    </span>
-  );
-}
+import { EmptyNote, Folded, Section, Stat, SubHeading } from "./shared";
 
 /** How many payees a category lists before "Show all". */
 const PAYEES_SHOWN = 8;

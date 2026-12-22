@@ -77,7 +77,7 @@ export default function CashFlowSection({ d }: { d: Dashboard }) {
         </EmptyNote>
       ) : (
         <>
-          <Table>
+          <Table className="max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
             <TableHeader>
               <TableRow>
                 <TableHead>Average per month</TableHead>
