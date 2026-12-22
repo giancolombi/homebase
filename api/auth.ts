@@ -105,7 +105,7 @@ async function userPayload(user: {
   full_name: string | null;
 }) {
   const familyResult = await pool.query(
-    `SELECT f.id, f.onboarding_completed_at FROM families f
+    `SELECT f.id, f.name, f.onboarding_completed_at FROM families f
      JOIN family_members fm ON fm.family_id = f.id
      WHERE fm.user_id = $1
      LIMIT 1`,
@@ -117,6 +117,7 @@ async function userPayload(user: {
     email: user.email,
     full_name: user.full_name,
     familyId: familyRow?.id ?? null,
+    familyName: familyRow?.name ?? null,
     onboardingComplete: !!familyRow?.onboarding_completed_at,
   };
 }

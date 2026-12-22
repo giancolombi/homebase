@@ -63,11 +63,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // signs in on a new device (or after clearing storage) would get routed to
   // onboarding even though their family already exists on the server.
   useEffect(() => {
+    // The saved sign-in is still being checked, so nobody is known to be
+    // signed out yet. Clearing here wiped the family's local data on every
+    // page load, including what only this browser holds.
+    if (loading) return;
+
     // Lazy import to avoid a circular dep with the store.
     import("@/store/familyStore").then(({ useFamilyStore }) => {
       const store = useFamilyStore.getState();
 
       if (!user) {
+        // A saved sign-in the server could not check (offline, server down)
+        // is not a sign-out: keep the local copy for when it is back.
+        if (auth.hasToken()) return;
+
         // Signed out — clear per-family state so the next user on this
         // browser doesn't inherit it. Auth token is already cleared by signOut.
         if (store.familyId || store.onboardingComplete) {
@@ -79,6 +88,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // The server is the source of truth for onboarding state — derive it
       // from /api/auth/me.onboardingComplete, not the persisted local flag.
       const serverComplete = !!user.onboardingComplete;
+
+      // The family's name lives on the server, so a new device or a cleared
+      // browser shows it too.
+      if (user.familyName && user.familyName !== store.familyName) {
+        useFamilyStore.setState({ familyName: user.familyName });
+      }
 
       if (user.familyId) {
         store.setFamilyId(user.familyId);
@@ -93,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         useFamilyStore.setState({ onboardingComplete: serverComplete });
       }
     });
-  }, [user]);
+  }, [user, loading]);
 
   const signOut = async () => {
     await auth.signOut();

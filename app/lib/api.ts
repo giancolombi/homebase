@@ -28,6 +28,7 @@ export interface AuthUser {
   email: string;
   full_name: string | null;
   familyId?: string | null;
+  familyName?: string | null;
   onboardingComplete?: boolean;
 }
 

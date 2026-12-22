@@ -146,6 +146,26 @@ Feature: Authentication
     And the AuthContext effect rehydrates `familyId`, `members`, `onboardingComplete`
     And the user lands back on the same authenticated route
 
+  Scenario: A reload keeps what only this browser holds
+    Given the user is signed in
+    And this browser holds things the server does not, such as dietary settings and recipe ratings
+    When they reload the page
+    Then nothing held in this browser is cleared while the saved sign-in is checked
+    And the dietary settings and ratings are still there
+    # The local copy used to be wiped on every page load, before the sign-in
+    # check had answered, and only the server's part came back.
+
+  Scenario: A sign-in check that cannot reach the server clears nothing
+    Given the user has a valid stored token
+    When the page loads and the sign-in check fails for lack of a connection
+    Then the family's local copy is kept
+    And it is all there again on the next load that reaches the server
+
+  Scenario: The family's name follows the family to a new device
+    Given the family was given a name when it was set up
+    When a member signs in on a browser with no saved data
+    Then the menu shows the family's name, not "Homebase"
+
   Scenario: Stale or tampered token is rejected
     Given the user has a token signed with a different JWT_SECRET
     When the page loads and calls `/api/auth/me`
