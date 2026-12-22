@@ -65,18 +65,28 @@ Feature: Tasks
     And the calendar chip reappears
 
   Scenario: Edit a task's details
-    When the user clicks an existing task to edit it
-    And changes title, deadline, or assignee
-    And saves
-    Then the row is updated server-side
-    And the local store reflects the change immediately (optimistic)
+    When the user presses the pencil button on a task
+    Then the "Edit Task" dialog opens with the task's details filled in
+    When the user changes the title, category, people, deadline or recurrence
+    And presses "Save Changes"
+    Then the list shows the change at once
+    And the change is still there after a reload
+
+  Scenario: Clear a task's deadline
+    Given a task with a deadline
+    When the user empties the deadline in "Edit Task" and saves
+    Then the task shows no date, also after a reload
 
   # ---- Delete -------------------------------------------------------------
 
   Scenario: Delete a task
-    When the user clicks the trash icon on a task
-    Then `tasks.remove` is called
-    And the task disappears from the list and the calendar
+    When the user presses "Delete Task" in the "Edit Task" dialog
+    Then a confirmation names the task and says it cannot be undone
+    When the user presses "Keep Task"
+    Then the task is still in the list
+    When the user presses "Delete Task" in the confirmation
+    Then the task disappears from the list and the calendar
+    And it stays gone after a reload
 
   # ---- Categories --------------------------------------------------------
 
@@ -92,8 +102,8 @@ Feature: Tasks
 
   # ---- Sync mechanics -----------------------------------------------------
 
-  Scenario: Optimistic UI mirrors server outcome
-    When a network request fails
-    Then the optimistic local change is kept
-    And a console warning surfaces but no toast
+  Scenario: A change that fails to save says so
+    When a save request fails
+    Then the screen keeps the change
+    And a "Not saved" message says it will be gone after a reload
     And the next successful pull reconciles the state

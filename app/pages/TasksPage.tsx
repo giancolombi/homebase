@@ -18,18 +18,20 @@ import {
   generateId,
 } from "@/lib/memberColors";
 import { cn } from "@/lib/utils";
-import { Plus, Filter, Calendar as CalIcon, Tag } from "lucide-react";
+import { Plus, Filter, Calendar as CalIcon, Pencil, Tag } from "lucide-react";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import AddTaskDialog from "@/components/tasks/AddTaskDialog";
+import type { Task } from "@/types/family";
 
 export default function TasksPage() {
   const { tasks, taskCategories, members, updateTask, addTaskCategory } =
     useFamilyStore();
   const [showAdd, setShowAdd] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [filterMember, setFilterMember] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
@@ -244,6 +246,15 @@ export default function TasksPage() {
                       );
                     })}
                   </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-11 w-11 shrink-0 -my-2 -mr-2 text-muted-foreground"
+                    aria-label={`Edit ${task.title}`}
+                    onClick={() => setEditingTask(task)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
                 </div>
               );
             })}
@@ -252,6 +263,16 @@ export default function TasksPage() {
       </div>
 
       <AddTaskDialog open={showAdd} onOpenChange={setShowAdd} />
+      {editingTask && (
+        <AddTaskDialog
+          key={editingTask.id}
+          open
+          task={editingTask}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setEditingTask(null);
+          }}
+        />
+      )}
     </div>
   );
 }
