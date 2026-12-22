@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { format, parseISO } from "date-fns";
 import { useFamilyStore } from "@/store/familyStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,8 @@ export default function TasksPage() {
       return true;
     });
   }, [tasks, filterMember, filterCategory]);
+
+  const today = format(new Date(), "yyyy-MM-dd");
 
   const grouped = useMemo(() => {
     const map: Record<string, typeof filtered> = {};
@@ -172,10 +175,10 @@ export default function TasksPage() {
             </h3>
             {catTasks.map((task) => {
               const isDone = task.status === "done";
-              const isOverdue =
-                task.deadline &&
-                new Date(task.deadline) < new Date() &&
-                !isDone;
+              // Deadlines are days, not moments: compare day with day, so
+              // a task due today is not overdue until tomorrow.
+              const dueDay = task.deadline?.slice(0, 10);
+              const isOverdue = !!dueDay && dueDay < today && !isDone;
               return (
                 <div
                   key={task.id}
@@ -199,7 +202,7 @@ export default function TasksPage() {
                       {task.title}
                     </p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      {task.deadline && (
+                      {dueDay && (
                         <span
                           className={cn(
                             "text-[10px] md:text-xs flex items-center gap-0.5",
@@ -209,7 +212,8 @@ export default function TasksPage() {
                           )}
                         >
                           <CalIcon className="h-3 w-3 md:h-3.5 md:w-3.5" />
-                          {task.deadline}
+                          {isOverdue && "Overdue · "}
+                          {format(parseISO(dueDay), "EEE, MMM d")}
                         </span>
                       )}
                       {task.recurrence !== "none" && (

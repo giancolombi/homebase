@@ -78,6 +78,57 @@ test.describe("Meals", () => {
     await expect(page.getByText("ground beef")).toBeVisible();
   });
 
+  // Regression: the server sent plan dates as timestamps, so after a reload
+  // no planned meal matched its day: the week looked empty, and generating
+  // the shopping list replaced it with nothing.
+  test("the weekly plan and the shopping list survive a reload", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    await page.goto("/meals");
+
+    await page.getByRole("tab", { name: "Recipes" }).click();
+    await page.getByRole("button", { name: "Add Recipe" }).click();
+    await page.getByPlaceholder("Recipe name").fill("Tacos");
+    await page.getByPlaceholder("Amt").first().fill("500");
+    await page.getByPlaceholder("Unit").first().fill("g");
+    await page.getByPlaceholder("Ingredient").first().fill("ground beef");
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes("/api/meals/recipes") &&
+          r.request().method() === "POST",
+      ),
+      page.getByRole("button", { name: "Save Recipe" }).click(),
+    ]);
+
+    await page.getByRole("tab", { name: "Weekly Plan" }).click();
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes("/api/meals/plan") &&
+          r.request().method() === "POST" &&
+          r.ok(),
+      ),
+      page.locator("select").first().selectOption({ label: "Tacos" }),
+    ]);
+
+    await page.reload();
+    await expect(page.locator("span", { hasText: "Tacos" })).toBeVisible();
+
+    await page.getByRole("button", { name: /List/ }).first().click();
+    await page.getByRole("tab", { name: "Shopping" }).click();
+    await expect(page.getByText("ground beef")).toBeVisible();
+
+    // A week with no meals does not wipe the list.
+    await page.getByRole("tab", { name: "Weekly Plan" }).click();
+    await page.getByRole("button", { name: "Next Week" }).click();
+    await page.getByRole("button", { name: /List/ }).first().click();
+    await expect(page.getByText("Nothing to add").first()).toBeVisible();
+    await page.getByRole("tab", { name: "Shopping" }).click();
+    await expect(page.getByText("ground beef")).toBeVisible();
+  });
+
   test("empty Recipes tab shows the empty state", async ({ page }) => {
     await signUpAndOnboard(page);
     await page.goto("/meals");

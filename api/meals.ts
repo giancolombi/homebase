@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import { requireAuth, type AuthRequest } from "./auth.js";
 import pool from "./db.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
+import { dateOnly } from "./lib/dates.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -180,7 +181,7 @@ router.get("/plan", async (req: AuthRequest, res: Response) => {
       r.rows.map((row) => ({
         id: row.id,
         recipeId: row.recipe_id,
-        date: row.date,
+        date: dateOnly(row.date),
         mealType: row.meal_type,
       })),
     );
@@ -214,7 +215,7 @@ router.post("/plan", async (req: AuthRequest, res: Response) => {
     res.status(201).json({
       id: row.id,
       recipeId: row.recipe_id,
-      date: row.date,
+      date: dateOnly(row.date),
       mealType: row.meal_type,
     });
   } catch (err) {
