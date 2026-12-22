@@ -2,6 +2,7 @@
 // these helpers hydrate the store from the backend on load and mirror local
 // mutations to the backend as fire-and-forget side effects.
 
+import { toast } from "@/hooks/use-toast";
 import { calendar, tasks, meals, finance, family } from "./api";
 import type {
   TaskResponse,
@@ -246,9 +247,10 @@ export async function pullAllData(
 
 // ---- Fire-and-forget push helpers ----
 //
-// The store has already updated the UI optimistically; we swallow errors
-// with a console.warn so a transient network hiccup doesn't break the
-// interaction. Mutations against a null familyId (pre-onboarding) are skipped.
+// The store has already updated the UI optimistically. A failed save does not
+// break the interaction, but it is never silent: the screen shows a change the
+// server does not have, so we say so. Mutations against a null familyId
+// (pre-onboarding) are skipped.
 //
 // Create helpers resolve with the server's response (or null on skip/error)
 // so the store can adopt the server-assigned id — without that, every
@@ -258,8 +260,14 @@ function shouldSync(familyId: string | null | undefined): familyId is string {
   return !!familyId;
 }
 
-function ignore(err: unknown, label: string): null {
+function notSaved(err: unknown, label: string): null {
   console.warn(`Sync ${label} failed:`, err);
+  toast({
+    variant: "destructive",
+    title: "Not saved",
+    description:
+      "Homebase could not save that change, so it will be gone after a reload. Check your connection and try again.",
+  });
   return null;
 }
 
@@ -280,7 +288,7 @@ export const push = {
           endTime: event.endTime,
           recurrence: event.recurrence ?? "none",
         })
-        .catch((e) => ignore(e, "event.create"));
+        .catch((e) => notSaved(e, "event.create"));
     },
     update: (
       familyId: string | null,
@@ -297,13 +305,13 @@ export const push = {
           endTime: updates.endTime,
           recurrence: updates.recurrence,
         })
-        .catch((e) => ignore(e, "event.update"));
+        .catch((e) => notSaved(e, "event.update"));
     },
     remove: (familyId: string | null, id: string) => {
       if (!shouldSync(familyId)) return;
       calendar
         .deleteEvent(familyId, id)
-        .catch((e) => ignore(e, "event.remove"));
+        .catch((e) => notSaved(e, "event.remove"));
     },
   },
   member: {
@@ -325,11 +333,13 @@ export const push = {
         payload.colorIndex = updates.colorIndex;
       if (updates.avatar !== undefined) payload.avatarUrl = updates.avatar;
       if (Object.keys(payload).length === 0) return;
-      family.updateMember(id, payload).catch((e) => ignore(e, "member.update"));
+      family
+        .updateMember(id, payload)
+        .catch((e) => notSaved(e, "member.update"));
     },
     remove: (familyId: string | null, id: string) => {
       if (!shouldSync(familyId)) return;
-      family.removeMember(id).catch((e) => ignore(e, "member.remove"));
+      family.removeMember(id).catch((e) => notSaved(e, "member.remove"));
     },
   },
   task: {
@@ -349,20 +359,27 @@ export const push = {
           status: task.status ?? "todo",
           assignedTo: task.assignedTo ?? [],
         })
-        .catch((e) => ignore(e, "task.create"));
+        .catch((e) => notSaved(e, "task.create"));
     },
     update: (familyId: string | null, id: string, updates: Partial<Task>) => {
       if (!shouldSync(familyId)) return;
+      // A field that is present but empty was cleared on purpose. JSON drops
+      // undefined, so send null or the server keeps the old value.
+      const cleared = (key: "description" | "deadline" | "deadlineTime") =>
+        key in updates ? (updates[key] ?? null) : undefined;
       tasks
         .update(familyId, id, {
           ...updates,
           categoryId: updates.categoryId ?? undefined,
+          description: cleared("description"),
+          deadline: cleared("deadline"),
+          deadlineTime: cleared("deadlineTime"),
         })
-        .catch((e) => ignore(e, "task.update"));
+        .catch((e) => notSaved(e, "task.update"));
     },
     remove: (familyId: string | null, id: string) => {
       if (!shouldSync(familyId)) return;
-      tasks.remove(familyId, id).catch((e) => ignore(e, "task.remove"));
+      tasks.remove(familyId, id).catch((e) => notSaved(e, "task.remove"));
     },
     createCategory: (
       familyId: string | null,
@@ -372,7 +389,7 @@ export const push = {
       if (!shouldSync(familyId)) return Promise.resolve(null);
       return tasks
         .createCategory(familyId, name, icon)
-        .catch((e) => ignore(e, "task.createCategory"));
+        .catch((e) => notSaved(e, "task.createCategory"));
     },
   },
   recipe: {
@@ -394,17 +411,19 @@ export const push = {
           ingredients: r.ingredients ?? [],
           steps: r.steps ?? [],
         })
-        .catch((e) => ignore(e, "recipe.create"));
+        .catch((e) => notSaved(e, "recipe.create"));
     },
     update: (familyId: string | null, id: string, updates: Partial<Recipe>) => {
       if (!shouldSync(familyId)) return;
       meals
         .updateRecipe(familyId, id, updates)
-        .catch((e) => ignore(e, "recipe.update"));
+        .catch((e) => notSaved(e, "recipe.update"));
     },
     remove: (familyId: string | null, id: string) => {
       if (!shouldSync(familyId)) return;
-      meals.removeRecipe(familyId, id).catch((e) => ignore(e, "recipe.remove"));
+      meals
+        .removeRecipe(familyId, id)
+        .catch((e) => notSaved(e, "recipe.remove"));
     },
   },
   mealPlan: {
@@ -419,13 +438,13 @@ export const push = {
           date: entry.date,
           mealType: entry.mealType,
         })
-        .catch((e) => ignore(e, "mealPlan.add"));
+        .catch((e) => notSaved(e, "mealPlan.add"));
     },
     remove: (familyId: string | null, id: string) => {
       if (!shouldSync(familyId)) return;
       meals
         .removePlanEntry(familyId, id)
-        .catch((e) => ignore(e, "mealPlan.remove"));
+        .catch((e) => notSaved(e, "mealPlan.remove"));
     },
   },
   shopping: {
@@ -446,13 +465,13 @@ export const push = {
           })),
         )
         .then((r) => r.items)
-        .catch((e) => ignore(e, "shopping.replace"));
+        .catch((e) => notSaved(e, "shopping.replace"));
     },
     toggle: (familyId: string | null, id: string, checked: boolean) => {
       if (!shouldSync(familyId)) return;
       meals
         .toggleShopping(familyId, id, checked)
-        .catch((e) => ignore(e, "shopping.toggle"));
+        .catch((e) => notSaved(e, "shopping.toggle"));
     },
   },
   bankAccount: {
@@ -470,7 +489,7 @@ export const push = {
           savingsGoal: a.savingsGoal,
           monthlyBalances: a.monthlyBalances ?? [],
         })
-        .catch((e) => ignore(e, "account.create"));
+        .catch((e) => notSaved(e, "account.create"));
     },
     update: (
       familyId: string | null,
@@ -480,13 +499,13 @@ export const push = {
       if (!shouldSync(familyId)) return;
       finance
         .updateAccount(familyId, id, updates)
-        .catch((e) => ignore(e, "account.update"));
+        .catch((e) => notSaved(e, "account.update"));
     },
     remove: (familyId: string | null, id: string) => {
       if (!shouldSync(familyId)) return;
       finance
         .removeAccount(familyId, id)
-        .catch((e) => ignore(e, "account.remove"));
+        .catch((e) => notSaved(e, "account.remove"));
     },
   },
   transaction: {
@@ -498,7 +517,7 @@ export const push = {
       if (!shouldSync(familyId)) return;
       finance
         .updateTransaction(familyId, id, updates)
-        .catch((e) => ignore(e, "transaction.update"));
+        .catch((e) => notSaved(e, "transaction.update"));
     },
   },
 };
