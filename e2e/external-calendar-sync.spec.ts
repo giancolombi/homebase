@@ -84,4 +84,46 @@ test.describe("External calendar sync", () => {
     expect(device.connected).toBe(true);
     expect(device.syncError ?? null).toBeNull();
   });
+
+  // Regression: an all-day event has no start or end time, and the server
+  // tried to store "no time" in a column that needs one. The whole push
+  // failed with a 500, so none of that phone's events arrived.
+  test("an all-day event from a phone calendar is kept", async ({ page }) => {
+    await signUpAndOnboard(page);
+    const today = format(new Date(), "yyyy-MM-dd");
+
+    const pushed = await api(page, "POST", "/api/calendar/eventkit/sync", {
+      events: [
+        {
+          externalId: "e2e-device-all-day",
+          title: "School closed",
+          date: today,
+          startTime: null,
+          endTime: null,
+          allDay: true,
+        },
+      ],
+    });
+    expect(pushed.status).toBe(200);
+
+    const listed = await api(
+      page,
+      "GET",
+      `/api/calendar/events?familyId=:familyId&startDate=${today}&endDate=${today}`,
+    );
+    expect(listed.status).toBe(200);
+    const event = listed.body.find(
+      (e: { title: string }) => e.title === "School closed",
+    );
+    expect(event).toMatchObject({
+      date: today,
+      startTime: "00:00",
+      endTime: "23:59",
+      allDay: true,
+    });
+
+    // And the family sees it on the calendar, in the all-day row.
+    await page.goto("/calendar");
+    await expect(page.getByText("School closed")).toBeVisible();
+  });
 });

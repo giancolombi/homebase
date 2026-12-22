@@ -325,7 +325,14 @@ export const calendar = {
   async syncConnection(connectionId: string): Promise<{ syncedCount: number }> {
     return request<{ syncedCount: number }>(
       `/api/calendar/sync/${connectionId}`,
-      { method: "POST" },
+      {
+        method: "POST",
+        // This device's time zone, so each event is stored at the hour its
+        // owner sees in their own calendar.
+        body: JSON.stringify({
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      },
     );
   },
 

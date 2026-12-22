@@ -6,6 +6,7 @@
 
 import { createRequire } from "module";
 import type { NormalizedEvent } from "./calendarProviders.js";
+import { wallClock } from "./zonedTime.js";
 import type { DAVCalendar } from "tsdav";
 import type * as IcalNS from "node-ical";
 
@@ -75,6 +76,7 @@ export async function fetchAppleEvents(
   appPassword: string,
   timeMin: string,
   timeMax: string,
+  timeZone?: string,
 ): Promise<NormalizedEvent[]> {
   const client = await getICloudClient(appleId, appPassword);
   const calendars: DAVCalendar[] = await client.fetchCalendars();
@@ -134,9 +136,22 @@ export async function fetchAppleEvents(
 
         const startDate = start as Date;
         const endDate = end as Date;
-        const date = localDate(startDate);
-        const startTime = allDay ? "00:00" : localTime(startDate);
-        const endTime = allDay ? "23:59" : localTime(endDate);
+        // A timed event is read in the person's own time zone when their
+        // browser sent one; the server's clock is not theirs.
+        const zoned = !allDay && timeZone;
+        const date = zoned
+          ? wallClock(startDate, timeZone).date
+          : localDate(startDate);
+        const startTime = allDay
+          ? "00:00"
+          : zoned
+            ? wallClock(startDate, timeZone).time
+            : localTime(startDate);
+        const endTime = allDay
+          ? "23:59"
+          : zoned
+            ? wallClock(endDate, timeZone).time
+            : localTime(endDate);
 
         events.push({
           externalId: ev.uid || `${calendar.url}::${startDate.toISOString()}`,
