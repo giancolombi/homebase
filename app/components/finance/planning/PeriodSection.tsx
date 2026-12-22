@@ -30,6 +30,18 @@ import BudgetDialog from "./BudgetDialog";
 import { useSaveSettings } from "./formHelpers";
 import { EmptyNote, Section, Stat, SubHeading } from "./shared";
 
+/** Figures from the columns a narrow table hides, under the name. */
+function Folded({ parts }: { parts: string[] }) {
+  if (parts.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3 text-xs font-normal text-muted-foreground @md:hidden">
+      {parts.map((part) => (
+        <span key={part}>{part}</span>
+      ))}
+    </span>
+  );
+}
+
 /** How many payees a category lists before "Show all". */
 const PAYEES_SHOWN = 8;
 
@@ -51,6 +63,13 @@ export default function PeriodSection({ d }: { d: Dashboard }) {
   // Say so when last year's figures only cover part of the period.
   const comparisonIncomplete =
     !!d.dataSince && d.dataSince > monthOf(periods.comparison.start);
+  // Where the table is too narrow for its Budget and last-year columns,
+  // those two figures go on one line under the name instead.
+  const folded = (budgeted: number, lastYear: number) =>
+    [
+      budgeted > 0 && `Budget ${money(budgeted)}`,
+      lastYear !== 0 && `${periodLastYear.range.label} ${money(lastYear)}`,
+    ].filter((part): part is string => !!part);
 
   const recentMonthly = useMemo(() => {
     const months = Math.max(d.threeMonths.monthsWithData, 1);
@@ -140,9 +159,11 @@ export default function PeriodSection({ d }: { d: Dashboard }) {
                 <TableRow>
                   <TableHead>Category</TableHead>
                   <TableHead className="text-right">Spent</TableHead>
-                  <TableHead className="text-right">Budget</TableHead>
-                  <TableHead className="hidden w-32 md:table-cell" />
-                  <TableHead className="text-right">
+                  <TableHead className="hidden text-right @md:table-cell">
+                    Budget
+                  </TableHead>
+                  <TableHead className="hidden w-32 @xl:table-cell" />
+                  <TableHead className="hidden text-right @md:table-cell">
                     {periodLastYear.range.label}
                   </TableHead>
                 </TableRow>
@@ -154,6 +175,7 @@ export default function PeriodSection({ d }: { d: Dashboard }) {
                   const shown = opened?.all
                     ? payees
                     : payees.slice(0, PAYEES_SHOWN);
+                  const under = folded(row.budget, row.lastYear);
                   return [
                     <TableRow key={row.id} data-testid={`budget-row-${row.id}`}>
                       <TableCell>
@@ -192,14 +214,15 @@ export default function PeriodSection({ d }: { d: Dashboard }) {
                             {money(-(row.difference ?? 0))} under
                           </Badge>
                         )}
+                        <Folded parts={under} />
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {money(row.actual)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                      <TableCell className="hidden text-right tabular-nums text-muted-foreground @md:table-cell">
                         {row.budget > 0 ? money(row.budget) : "–"}
                       </TableCell>
-                      <TableCell className="hidden md:table-cell">
+                      <TableCell className="hidden @xl:table-cell">
                         {row.budget > 0 && (
                           <Progress
                             value={Math.min(
@@ -211,7 +234,7 @@ export default function PeriodSection({ d }: { d: Dashboard }) {
                           />
                         )}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                      <TableCell className="hidden text-right tabular-nums text-muted-foreground @md:table-cell">
                         {money(row.lastYear)}
                       </TableCell>
                     </TableRow>,
@@ -284,15 +307,20 @@ export default function PeriodSection({ d }: { d: Dashboard }) {
               </TableBody>
               <TableFooter>
                 <TableRow>
-                  <TableCell>Total</TableCell>
+                  <TableCell>
+                    Total
+                    <Folded
+                      parts={folded(budget.totalBudget, budget.totalLastYear)}
+                    />
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {money(budget.totalActual)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="hidden text-right tabular-nums @md:table-cell">
                     {budget.totalBudget > 0 ? money(budget.totalBudget) : "–"}
                   </TableCell>
-                  <TableCell className="hidden md:table-cell" />
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="hidden @xl:table-cell" />
+                  <TableCell className="hidden text-right tabular-nums @md:table-cell">
                     {money(budget.totalLastYear)}
                   </TableCell>
                 </TableRow>

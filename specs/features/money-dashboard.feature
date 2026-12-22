@@ -88,6 +88,14 @@ Feature: Family money dashboard
     Then the savings rate is what was saved divided by take-home pay, for the period and for the year to date
     And the net worth change over the period is shown
 
+  Scenario: The spending table fits a phone screen
+    Given a budget is saved for a category
+    When the user opens "How the period went" on a phone
+    Then the table shows each category and what was spent
+    And the budget and last year's figure sit under the category name
+    And the table does not scroll sideways
+    And on a wider screen the budget and last year keep their own columns
+
   Scenario: A category shows who the money went to
     When the user opens a category under "Spending by category"
     Then the payees in that category for the period are listed with what each was paid, biggest first
