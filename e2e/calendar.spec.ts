@@ -32,6 +32,23 @@ async function addEvent(
   expect(created.ok()).toBe(true);
 }
 
+/** Add a child to the family in Settings and wait until the server has it. */
+async function addChild(page: Page, name: string) {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Add Member" }).first().click();
+  await page.getByPlaceholder("Enter name").fill(name);
+  await page.getByLabel(/Child \(managed account\)/).check();
+  await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/family/members") &&
+        r.request().method() === "POST" &&
+        r.ok(),
+    ),
+    page.getByRole("button", { name: "Add Member" }).last().click(),
+  ]);
+}
+
 /** Reload as a fresh device: wipe the browser's copy of the family (keep the
  *  sign-in), so only what the server has comes back. */
 async function reloadFromServer(page: Page) {
@@ -152,19 +169,7 @@ test.describe("Calendar", () => {
 
   test("move an event to another family member", async ({ page }) => {
     await signUpAndOnboard(page);
-    await page.goto("/settings");
-    await page.getByRole("button", { name: "Add Member" }).first().click();
-    await page.getByPlaceholder("Enter name").fill("Sam");
-    await page.getByLabel(/Child \(managed account\)/).check();
-    await Promise.all([
-      page.waitForResponse(
-        (r) =>
-          r.url().includes("/api/family/members") &&
-          r.request().method() === "POST" &&
-          r.ok(),
-      ),
-      page.getByRole("button", { name: "Add Member" }).last().click(),
-    ]);
+    await addChild(page, "Sam");
 
     await page.goto("/");
     await addEvent(page, "Swim class");
@@ -246,6 +251,69 @@ test.describe("Calendar", () => {
       timeout: 10_000,
     });
     await expect(page.getByRole("button", { name: /Old plan/ })).toHaveCount(0);
+  });
+
+  // Regression: the time column had no header row, so every label sat about
+  // 50 minutes above its row and a 9:00 event looked like it started near 10.
+  test("hour labels line up with each person's hours", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await addChild(page, "Sam");
+    await page.goto("/");
+
+    const label = page.getByTestId("hour-label-9");
+    const linedUp = async () => {
+      await expect(label).toBeVisible();
+      const rows = page.getByTestId("day-slot-9");
+      await expect(rows).toHaveCount(2);
+      const labelBox = (await label.boundingBox())!;
+      for (const row of await rows.all()) {
+        const rowBox = (await row.boundingBox())!;
+        expect(Math.abs(rowBox.y - labelBox.y)).toBeLessThanOrEqual(1);
+      }
+    };
+    await linedUp();
+
+    // An event at 9:00 starts level with the 9 o'clock label.
+    await addEvent(page, "Standup");
+    const standup = page.getByRole("button", { name: /Standup/ });
+    await expect(standup).toBeVisible();
+    const eventBox = (await standup.boundingBox())!;
+    const labelBox = (await label.boundingBox())!;
+    expect(Math.abs(eventBox.y - labelBox.y)).toBeLessThanOrEqual(1);
+
+    // One person's all-day event keeps both people's rows level.
+    await addEvent(page, "School closed", { start: "00:00", end: "23:59" });
+    await expect(
+      page.getByRole("button", { name: /School closed/ }),
+    ).toBeVisible();
+    await linedUp();
+  });
+
+  // Regression: two events at the same time for one person were drawn on
+  // top of each other, so the one underneath could not be seen or pressed.
+  test("events at the same time sit side by side", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await addEvent(page, "Alpha");
+    await addEvent(page, "Beta");
+
+    const alpha = page.getByRole("button", { name: /Alpha/ });
+    const beta = page.getByRole("button", { name: /Beta/ });
+    await expect(alpha).toBeVisible();
+    await expect(beta).toBeVisible();
+    const a = (await alpha.boundingBox())!;
+    const b = (await beta.boundingBox())!;
+    const [left, right] = a.x <= b.x ? [a, b] : [b, a];
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
+    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
+
+    // Both can be opened.
+    for (const title of ["Alpha", "Beta"]) {
+      await page.getByRole("button", { name: new RegExp(title) }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit Event" });
+      await expect(dialog.getByPlaceholder("Event title")).toHaveValue(title);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
   });
 
   test("a task chip on the calendar is not an editable event", async ({

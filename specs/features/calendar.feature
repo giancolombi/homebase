@@ -132,6 +132,17 @@ Feature: Calendar — events, day/week view, task overlay
 
   # ---- Event layout edge cases -------------------------------------------
 
+  Scenario: Hour labels line up with the grid
+    Given the day view
+    Then each hour label sits level with that hour's row, for every person
+    And an event at 9:00 starts level with the "9a" label
+    And one person's all-day event does not push anyone's hours out of line
+
+  Scenario: Events at the same time sit side by side
+    Given two events for the same person at the same time
+    Then both are visible next to each other in the day view
+    And each can be pressed to open it
+
   Scenario: Event spanning before 6 AM is clipped to the visible window
     Given an event 04:30 → 07:00
     Then it renders starting at 06:00 with a "starts before window" indicator
