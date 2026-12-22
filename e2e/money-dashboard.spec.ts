@@ -525,6 +525,39 @@ test.describe("Family money dashboard", () => {
     ).toBeVisible();
   });
 
+  test("the spending table fits a phone screen", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await seedHousehold(page);
+    await openDashboard(page);
+    await page.getByRole("button", { name: "Set a budget" }).click();
+    await page.getByLabel(/^Groceries/).fill("700");
+    await page.getByRole("button", { name: "Save budget" }).click();
+    const groceries = page.getByTestId("budget-row-groceries");
+    await expect(groceries).toContainText("$200 over");
+    const budgetColumn = page.getByRole("columnheader", { name: "Budget" });
+    const budgetUnderName = groceries.getByText("Budget $700");
+
+    // On a wide screen the budget has its own column.
+    await expect(budgetColumn).toBeVisible();
+    await expect(budgetUnderName).toBeHidden();
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await openDashboard(page);
+      // On a phone it sits under the name, and nothing scrolls sideways.
+      await expect(budgetUnderName).toBeVisible();
+      await expect(budgetColumn).toBeHidden();
+      await expect
+        .poll(() =>
+          groceries.evaluate((row) => {
+            const frame = row.closest("table")!.parentElement!;
+            return frame.scrollWidth - frame.clientWidth;
+          }),
+        )
+        .toBe(0);
+    }
+  });
+
   test("lets us move a payee to the right category", async ({ page }) => {
     await signUpAndOnboard(page);
     await seedHousehold(page);
