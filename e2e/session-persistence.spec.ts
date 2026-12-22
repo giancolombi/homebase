@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { uniqueEmail, TEST_PASSWORD, signUp, clearAuth } from "./helpers";
+import type { Page } from "@playwright/test";
+import {
+  uniqueEmail,
+  TEST_PASSWORD,
+  signUp,
+  clearAuth,
+  signUpAndOnboard,
+} from "./helpers";
 
 test.describe("Session Persistence (QA: specs/qa/qa-session-persistence.md)", () => {
   let email: string;
@@ -135,5 +142,100 @@ test.describe("Session Persistence (QA: specs/qa/qa-session-persistence.md)", ()
 
     await pageA.close();
     await pageB.close();
+  });
+});
+
+// Maps to scenarios in specs/features/auth.feature ("A reload keeps what
+// only this browser holds" and the two after it).
+
+const DIETARY = {
+  "e2e-member": {
+    noSoy: false,
+    noDairy: true,
+    noGluten: false,
+    noNuts: false,
+    noEggs: false,
+    noMeat: false,
+    noFish: false,
+    noPork: false,
+    custom: ["no shellfish"],
+  },
+};
+
+/** What this browser has saved for the family. */
+const savedFamily = (page: Page) =>
+  page.evaluate(
+    () => JSON.parse(localStorage.getItem("homebase-family-data")!).state,
+  );
+
+/** Save dietary settings in this browser only; the server never has them. */
+const saveDietaryHere = (page: Page) =>
+  page.evaluate((dietary) => {
+    const saved = JSON.parse(localStorage.getItem("homebase-family-data")!);
+    saved.state.memberDietary = dietary;
+    localStorage.setItem("homebase-family-data", JSON.stringify(saved));
+  }, DIETARY);
+
+test.describe("What a reload keeps", () => {
+  // Regression: the local copy was wiped on every page load, before the
+  // saved sign-in had been checked, and only the server's part came back.
+  test("a reload keeps what only this browser holds", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await saveDietaryHere(page);
+
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/auth/me")),
+      page.reload(),
+    ]);
+    await expect(page.getByText("Today", { exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    expect((await savedFamily(page)).memberDietary).toEqual(DIETARY);
+  });
+
+  test("a sign-in check that cannot reach the server clears nothing", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    await saveDietaryHere(page);
+    const before = await savedFamily(page);
+    expect(before.familyId).toBeTruthy();
+
+    // No connection for the sign-in check.
+    await page.route("**/api/auth/me", (route) => route.abort());
+    await Promise.all([
+      page.waitForEvent("requestfailed", (r) =>
+        r.url().includes("/api/auth/me"),
+      ),
+      page.reload(),
+    ]);
+    await page.waitForLoadState("networkidle");
+
+    const kept = await savedFamily(page);
+    expect(kept.familyId).toBe(before.familyId);
+    expect(kept.memberDietary).toEqual(DIETARY);
+    expect(
+      await page.evaluate(() => localStorage.getItem("homebase-auth-token")),
+    ).toBeTruthy();
+
+    // The connection is back: everything is there again.
+    await page.unroute("**/api/auth/me");
+    await page.reload();
+    await expect(page.getByText("Today", { exact: true })).toBeVisible();
+    expect((await savedFamily(page)).memberDietary).toEqual(DIETARY);
+  });
+
+  test("the family's name follows the family to a new device", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    const { familyName } = await savedFamily(page);
+    expect(familyName).toBeTruthy();
+
+    // A browser with no saved data, signed in as the same person.
+    await page.evaluate(() => localStorage.removeItem("homebase-family-data"));
+    await page.reload();
+
+    await expect(page.getByTestId("sidebar-header")).toContainText(familyName);
   });
 });
