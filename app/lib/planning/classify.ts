@@ -212,6 +212,15 @@ function isIncomeCategory(tx: Transaction): boolean {
 
 const PAIR_WINDOW_DAYS = 4;
 
+/** How the same payee is recognised from one transaction to the next. */
+export function payeeKeyOf(tx: Transaction): string {
+  return (tx.merchantName || tx.description || "")
+    .toLowerCase()
+    .replace(/[0-9#*]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** A credit card: by what the bank says, or by name when added by hand. */
 function isCard(account: PlanAccount): boolean {
   return (
@@ -269,10 +278,15 @@ export function pairTransfers(
   return partner;
 }
 
-/** Classifies every transaction on a known account. */
+/**
+ * Classifies every transaction on a known account. `categoryByPayee` holds
+ * the budget categories the family chose for a payee, which win over the
+ * bank's.
+ */
 export function classifyTransactions(
   transactions: Transaction[],
   accounts: PlanAccount[],
+  categoryByPayee: Record<string, string> = {},
 ): Flow[] {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
   const known = transactions.filter((t) => accountById.has(t.accountId));
@@ -283,6 +297,8 @@ export function classifyTransactions(
     const account = accountById.get(tx.accountId)!;
     const other = partner.get(tx.id);
     const otherAccount = other ? accountById.get(other.accountId) : undefined;
+    const saved = categoryByPayee[payeeKeyOf(tx)];
+    const chosen = CATEGORY_BY_ID.has(saved) ? saved : undefined;
     const base = {
       tx,
       day: dayOf(tx.date),
@@ -322,9 +338,10 @@ export function classifyTransactions(
           kind: "spending",
           value: -tx.amount,
           category:
-            category === "housing" || to.accountSubtype === "mortgage"
+            chosen ??
+            (category === "housing" || to.accountSubtype === "mortgage"
               ? "housing"
-              : "debt_payments",
+              : "debt_payments"),
         });
         continue;
       }
@@ -346,7 +363,7 @@ export function classifyTransactions(
           ...base,
           kind: "spending",
           value: -tx.amount,
-          category: budgetCategoryFor(tx),
+          category: chosen ?? budgetCategoryFor(tx),
         });
       }
       continue;
@@ -361,7 +378,7 @@ export function classifyTransactions(
           ...base,
           kind: "spending",
           value: -tx.amount,
-          category: budgetCategoryFor(tx),
+          category: chosen ?? budgetCategoryFor(tx),
         });
       }
     }

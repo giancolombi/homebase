@@ -115,6 +115,11 @@ export interface PlanSettings {
    * year. See `flagKey` in lib/planning/model.
    */
   hiddenFlags?: string[];
+  /**
+   * Budget categories the family chose for a payee, which win over what the
+   * bank says. Keyed by payee: see `payeeKeyOf` in lib/planning/classify.
+   */
+  categoryByPayee?: Record<string, string>;
 }
 
 export interface YearSnapshot {

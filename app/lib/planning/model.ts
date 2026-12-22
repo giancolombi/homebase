@@ -29,6 +29,7 @@ import {
   compareToBudget,
   emergencyFund,
   monthlyAverage,
+  payeesByCategory,
   summarize,
   upcomingCosts,
 } from "./cashflow";
@@ -36,6 +37,7 @@ import type {
   BudgetComparison,
   EmergencyFund,
   MonthlyAverage,
+  PayeeSpend,
   PeriodSummary,
   UpcomingCost,
 } from "./cashflow";
@@ -136,6 +138,8 @@ export interface Dashboard {
   period: PeriodSummary;
   periodLastYear: PeriodSummary;
   budget: BudgetComparison;
+  /** Who the period's spending went to, by budget category. */
+  periodPayees: Record<string, PayeeSpend[]>;
   netWorthChange: number | null;
   ytd: PeriodSummary;
   ytdLastYear: PeriodSummary;
@@ -411,7 +415,11 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   const accounts = resolveAccounts(input.bankAccounts, input.metas);
   const household = accounts.filter((a) => a.scope === "household");
   const businessAccounts = accounts.filter((a) => a.scope === "business");
-  const flows = classifyTransactions(input.transactions, accounts);
+  const flows = classifyTransactions(
+    input.transactions,
+    accounts,
+    input.settings.categoryByPayee,
+  );
 
   const householdTx = input.transactions.filter((t) =>
     household.some((a) => a.id === t.accountId),
@@ -533,6 +541,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
     period,
     periodLastYear,
     budget,
+    periodPayees: payeesByCategory(flows, periods.primary, "household"),
     netWorthChange,
     ytd,
     ytdLastYear,

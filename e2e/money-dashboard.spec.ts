@@ -525,6 +525,34 @@ test.describe("Family money dashboard", () => {
     ).toBeVisible();
   });
 
+  test("lets us move a payee to the right category", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await seedHousehold(page);
+    await openDashboard(page);
+    const entertainment = page.getByTestId("budget-row-entertainment");
+    await expect(entertainment).toContainText("$800");
+    await expect(page.getByTestId("budget-row-travel")).toHaveCount(0);
+
+    // Opening a category shows who the money went to.
+    await entertainment.getByRole("button", { name: "Entertainment" }).click();
+    const paid = page.getByRole("list", { name: "Entertainment: who we paid" });
+    await expect(paid.getByRole("listitem")).toHaveCount(1);
+    await expect(paid.getByRole("listitem")).toContainText("Concert tickets");
+    await expect(paid.getByRole("listitem")).toContainText("$800");
+
+    await paid
+      .getByRole("combobox", { name: "Category for Concert tickets" })
+      .click();
+    await page.getByRole("option", { name: "Travel", exact: true }).click();
+    await expect(page.getByTestId("budget-row-travel")).toContainText("$800");
+    await expect(entertainment).toHaveCount(0);
+
+    // The choice is saved with the family's plan.
+    await openDashboard(page);
+    await expect(page.getByTestId("budget-row-travel")).toContainText("$800");
+    await expect(entertainment).toHaveCount(0);
+  });
+
   test('groups "Worth a talk" lines and lets us dismiss them', async ({
     page,
   }) => {
