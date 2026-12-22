@@ -316,6 +316,32 @@ test.describe("Calendar", () => {
     }
   });
 
+  test("an event's words always fit inside its box", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await addEvent(page, "Quick call with the plumber", {
+      start: "11:00",
+      end: "11:15",
+    });
+    await addEvent(page, "Early run", { start: "05:00", end: "07:00" });
+
+    const short = page.getByRole("button", {
+      name: /Quick call with the plumber/,
+    });
+    const early = page.getByRole("button", { name: /Early run/ });
+    for (const box of [short, early]) {
+      await expect(box).toBeVisible();
+      // Nothing inside is taller than the box, so no line is cut off.
+      const cutOff = await box.evaluate(
+        (el) => el.scrollHeight - el.clientHeight,
+      );
+      expect(cutOff).toBeLessThanOrEqual(0);
+    }
+    // A short event keeps its times on the one line it has.
+    await expect(short).toContainText("11:00–11:15");
+    // An event that began before the hours shown says so.
+    await expect(early).toContainText("↑ 05:00–07:00");
+  });
+
   test("a task chip on the calendar is not an editable event", async ({
     page,
   }) => {

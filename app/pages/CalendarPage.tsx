@@ -20,6 +20,7 @@ import {
   MEMBER_BORDER_COLORS,
   getMemberInitials,
 } from "@/lib/memberColors";
+import { PAGE_HEADER_CLASS } from "@/lib/headerClasses";
 import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import AddEventDialog from "@/components/calendar/AddEventDialog";
@@ -100,6 +101,10 @@ function isAllDayEvent(event: CalendarEvent): boolean {
   // Defensive: providers sometimes send 00:00–23:59 without an allDay flag
   return event.startTime === "00:00" && event.endTime === "23:59";
 }
+
+/** A box shorter than this has room for one line, so the title and the
+ *  time share it. Two 16px lines and the box's own edge need 36px. */
+const TWO_LINE_EVENT_HEIGHT = 36;
 
 interface TimedLayout {
   top: number;
@@ -240,73 +245,75 @@ export default function CalendarPage() {
           Couldn't load synced calendar events — showing local events only.
         </div>
       )}
-      {/* Date nav */}
-      <div className="px-4 py-3 md:px-6 md:py-4 bg-card border-b border-border space-y-3">
-        <div className="flex items-center justify-between">
-          <button
+      {/* Toolbar: the date, then the view and "Event". On a phone the date
+          takes the first row. */}
+      <div
+        data-testid="page-header"
+        className={cn(
+          PAGE_HEADER_CLASS,
+          "flex flex-wrap items-center justify-between gap-y-2 md:flex-nowrap md:gap-x-4",
+        )}
+      >
+        <div className="flex w-full items-center justify-between md:w-auto">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2 h-11 w-11"
             onClick={() =>
               setSelectedDate(addDays(selectedDate, view === "day" ? -1 : -7))
             }
-            className="p-1.5 rounded-md hover:bg-muted"
             aria-label={view === "day" ? "Previous day" : "Previous week"}
           >
             <ChevronLeft className="h-5 w-5 text-muted-foreground" />
-          </button>
-          <div className="text-center">
-            <p className="text-sm md:text-base font-semibold text-foreground">
+          </Button>
+          <div className="text-center md:w-48">
+            <h1 className="text-base md:text-lg font-semibold tracking-tight text-foreground">
               {view === "day"
                 ? format(selectedDate, "EEEE, MMM d")
                 : `${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d")}`}
-            </p>
+            </h1>
             {view === "day" && isToday(selectedDate) && (
-              <span className="text-xs text-primary font-medium">Today</span>
+              <p className="text-xs text-primary font-medium">Today</p>
             )}
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-mr-2 h-11 w-11 md:mr-0"
             onClick={() =>
               setSelectedDate(addDays(selectedDate, view === "day" ? 1 : 7))
             }
-            className="p-1.5 rounded-md hover:bg-muted"
             aria-label={view === "day" ? "Next day" : "Next week"}
           >
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
-          </button>
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="flex gap-1 bg-muted rounded-lg p-0.5">
-            <button
-              onClick={() => setView("day")}
-              className={cn(
-                "px-3 py-1 rounded-md text-xs font-medium transition-colors",
-                view === "day"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground",
-              )}
-            >
-              Day
-            </button>
-            <button
-              onClick={() => setView("week")}
-              className={cn(
-                "px-3 py-1 rounded-md text-xs font-medium transition-colors",
-                view === "week"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground",
-              )}
-            >
-              Week
-            </button>
-          </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              setPreselectedTime(undefined);
-              setShowAddEvent(true);
-            }}
-          >
-            <Plus className="h-4 w-4 mr-1" /> Event
           </Button>
         </div>
+        <div className="flex gap-1 rounded-lg bg-muted p-0.5 md:ml-auto">
+          {(["day", "week"] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              aria-pressed={view === v}
+              className={cn(
+                "min-h-9 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                view === v
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {v === "day" ? "Day" : "Week"}
+            </button>
+          ))}
+        </div>
+        <Button
+          size="sm"
+          onClick={() => {
+            setPreselectedTime(undefined);
+            setShowAddEvent(true);
+          }}
+        >
+          <Plus className="h-4 w-4 mr-1" /> Event
+        </Button>
       </div>
 
       {/* Calendar grid */}
@@ -455,7 +462,7 @@ function DayView({
               <Avatar className={DAY_HEADER_AVATAR_CLASS}>
                 <AvatarFallback
                   className={cn(
-                    "text-[8px] md:text-xs font-bold text-member-foreground",
+                    "text-[10px] md:text-xs font-bold text-member-foreground",
                     MEMBER_COLORS[colorIdx],
                   )}
                 >
@@ -510,6 +517,10 @@ function DayView({
                   endsAfterWindow,
                 }) => {
                   const { column, columns } = sideBySide[event.id];
+                  // Arrows mark an event that carries on above or below
+                  // the hours shown.
+                  const timeLabel = `${startsBeforeWindow ? "↑ " : ""}${event.startTime}–${event.endTime}${endsAfterWindow ? " ↓" : ""}`;
+                  const oneLine = height < TWO_LINE_EVENT_HEIGHT;
 
                   return (
                     <div
@@ -517,7 +528,8 @@ function DayView({
                       title={`${event.title} (${event.startTime}–${event.endTime})`}
                       {...editProps(event, onEventClick)}
                       className={cn(
-                        "absolute rounded-md px-1 py-0.5 overflow-hidden border-l-2",
+                        "absolute flex flex-col rounded-md px-1.5 overflow-hidden border-l-2",
+                        oneLine ? "justify-center" : "py-0.5",
                         MEMBER_BG_LIGHT[colorIdx],
                         MEMBER_BORDER_COLORS[colorIdx],
                         canEditEvent(event) && EDITABLE_EVENT_CLASS,
@@ -529,21 +541,24 @@ function DayView({
                         width: `calc(${100 / columns}% - 4px)`,
                       }}
                     >
-                      {startsBeforeWindow && (
-                        <p className="text-[8px] md:text-[10px] text-muted-foreground leading-none">
-                          ↑ starts {event.startTime}
+                      {oneLine ? (
+                        <p className="truncate text-xs leading-4">
+                          <span className="font-semibold text-foreground">
+                            {event.title}
+                          </span>{" "}
+                          <span className="text-[11px] text-muted-foreground">
+                            {timeLabel}
+                          </span>
                         </p>
-                      )}
-                      <p className="text-[10px] md:text-xs font-semibold text-foreground truncate">
-                        {event.title}
-                      </p>
-                      <p className="text-[9px] md:text-[11px] text-muted-foreground">
-                        {event.startTime}–{event.endTime}
-                      </p>
-                      {endsAfterWindow && (
-                        <p className="text-[8px] md:text-[10px] text-muted-foreground leading-none">
-                          ↓ ends {event.endTime}
-                        </p>
+                      ) : (
+                        <>
+                          <p className="truncate text-xs leading-4 font-semibold text-foreground">
+                            {event.title}
+                          </p>
+                          <p className="truncate text-[11px] leading-4 text-muted-foreground">
+                            {timeLabel}
+                          </p>
+                        </>
                       )}
                     </div>
                   );

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import PageHeader from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 import {
   Plus,
@@ -116,11 +117,7 @@ export default function MealsPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-3 md:px-6 md:py-4 bg-card border-b border-border">
-        <h2 className="text-lg md:text-xl font-bold text-foreground">
-          Meal Planning
-        </h2>
-      </div>
+      <PageHeader title="Meals" />
 
       <Tabs defaultValue="plan" className="flex-1 flex flex-col">
         <TabsList className="mx-4 md:mx-6 mt-3 flex md:w-fit">

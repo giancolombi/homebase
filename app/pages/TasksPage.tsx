@@ -17,6 +17,7 @@ import {
   getMemberInitials,
   generateId,
 } from "@/lib/memberColors";
+import PageHeader from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 import { Plus, Filter, Calendar as CalIcon, Pencil, Tag } from "lucide-react";
 import {
@@ -75,9 +76,8 @@ export default function TasksPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-3 md:px-6 md:py-4 bg-card border-b border-border flex items-center justify-between">
-        <h2 className="text-lg md:text-xl font-bold text-foreground">Tasks</h2>
-        <div className="flex gap-2">
+      <PageHeader title="Tasks">
+        <>
           <Popover open={catPopoverOpen} onOpenChange={setCatPopoverOpen}>
             <PopoverTrigger asChild>
               <Button size="sm" variant="outline">
@@ -130,8 +130,8 @@ export default function TasksPage() {
           <Button size="sm" onClick={() => setShowAdd(true)}>
             <Plus className="h-4 w-4 mr-1" /> Task
           </Button>
-        </div>
-      </div>
+        </>
+      </PageHeader>
 
       {showFilters && (
         <div className="px-4 py-2 bg-muted/30 border-b border-border flex gap-2">
@@ -236,7 +236,7 @@ export default function TasksPage() {
                         >
                           <AvatarFallback
                             className={cn(
-                              "text-[8px] md:text-[10px] font-bold text-member-foreground",
+                              "text-[10px] font-bold text-member-foreground",
                               MEMBER_COLORS[m.colorIndex],
                             )}
                           >

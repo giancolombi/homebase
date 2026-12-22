@@ -143,13 +143,21 @@ Feature: Calendar — events, day/week view, task overlay
     Then both are visible next to each other in the day view
     And each can be pressed to open it
 
+  Scenario: An event's words always fit inside its box
+    Given a 15-minute event in the day view
+    Then its title and its times share one line
+    And no line of text is cut off by the box
+    And a title too long for the box ends in "…"
+
   Scenario: Event spanning before 6 AM is clipped to the visible window
-    Given an event 04:30 → 07:00
-    Then it renders starting at 06:00 with a "starts before window" indicator
+    Given an event 05:00 → 07:00
+    Then it renders starting at 06:00
+    And an up arrow before its times shows it began earlier
 
   Scenario: Event spanning past 9 PM is clipped to the visible window
     Given an event 20:00 → 23:00
-    Then it renders ending at 22:00 with an "ends after window" indicator
+    Then it renders ending at 22:00
+    And a down arrow after its times shows it carries on
 
   Scenario: Midnight-spanning event is clipped to end-of-day
     Given an event 23:00 → 02:00 (next day)

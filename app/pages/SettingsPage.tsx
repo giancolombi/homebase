@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { MEMBER_COLORS, getMemberInitials } from "@/lib/memberColors";
+import PageHeader from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -143,26 +144,30 @@ export default function SettingsPage() {
         result={inviteResult}
         onClose={() => setInviteResult(null)}
       />
-      <header className="sticky top-0 z-30 flex items-center gap-3 px-4 py-3 md:px-6 md:py-4 bg-card/95 backdrop-blur-sm border-b border-border">
-        <button
-          onClick={() => navigate(-1)}
-          className="p-1.5 hover:bg-muted rounded-lg transition-colors"
-          aria-label="Back"
-        >
-          <ArrowLeft className="h-5 w-5 text-muted-foreground" />
-        </button>
-        <h1 className="text-base md:text-lg font-semibold tracking-tight text-foreground">
-          Settings
-        </h1>
-      </header>
+      <PageHeader
+        title="Settings"
+        className="sticky top-0 z-30"
+        leading={
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate(-1)}
+            className="-ml-2 h-11 w-11"
+            aria-label="Back"
+          >
+            <ArrowLeft className="h-5 w-5 text-muted-foreground" />
+          </Button>
+        }
+      />
 
-      <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6 max-w-4xl mx-auto w-full">
+      <div className="flex-1 p-4 md:p-6 space-y-4 md:space-y-6 max-w-4xl w-full">
         {/* Family members */}
         <Card>
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <Users className="h-4 w-4 text-muted-foreground" /> {familyName}
+                <Users className="h-4 w-4 text-muted-foreground" />{" "}
+                {familyName || "Family members"}
               </CardTitle>
               <AddMemberDialog />
             </div>

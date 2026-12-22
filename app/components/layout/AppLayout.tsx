@@ -9,8 +9,10 @@ import {
 } from "lucide-react";
 import { useFamilyStore } from "@/store/familyStore";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { HEADER_HEIGHT_CLASS } from "@/lib/headerClasses";
 import { getMemberInitials, MEMBER_COLORS } from "@/lib/memberColors";
 import { cn } from "@/lib/utils";
+import type { FamilyMember } from "@/types/family";
 
 const tabs = [
   { path: "/calendar", label: "Calendar", icon: Calendar },
@@ -18,6 +20,35 @@ const tabs = [
   { path: "/meals", label: "Meals", icon: UtensilsCrossed },
   { path: "/finance", label: "Finance", icon: Wallet },
 ];
+
+/** The family at a glance. It sits inside the Settings link, which is where
+ *  the family is managed, so it is never a picture that does nothing. */
+function MemberStack({ members }: { members: FamilyMember[] }) {
+  if (members.length === 0) return null;
+  return (
+    <span className="flex -space-x-1.5" aria-hidden>
+      {members.slice(0, 4).map((m) => (
+        <Avatar key={m.id} className="h-7 w-7 border-2 border-card">
+          <AvatarFallback
+            className={cn(
+              "text-[10px] font-semibold text-member-foreground",
+              MEMBER_COLORS[m.colorIndex] || "bg-muted",
+            )}
+          >
+            {getMemberInitials(m.name)}
+          </AvatarFallback>
+        </Avatar>
+      ))}
+      {members.length > 4 && (
+        <Avatar className="h-7 w-7 border-2 border-card">
+          <AvatarFallback className="text-[10px] font-semibold bg-muted text-muted-foreground">
+            +{members.length - 4}
+          </AvatarFallback>
+        </Avatar>
+      )}
+    </span>
+  );
+}
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -31,12 +62,18 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       {/* Desktop sidebar — hidden on mobile */}
       <aside className="hidden md:flex md:flex-col md:w-60 lg:w-64 border-r border-border bg-card shrink-0">
         {/* Sidebar header */}
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-border">
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-foreground">
+        <div
+          data-testid="sidebar-header"
+          className={cn(
+            HEADER_HEIGHT_CLASS,
+            "flex shrink-0 items-center px-6 border-b border-border",
+          )}
+        >
+          <div className="min-w-0">
+            <p className="truncate text-lg font-semibold tracking-tight text-foreground">
               {familyName || "Homebase"}
-            </h1>
-            <p className="text-xs text-muted-foreground">
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
               Your family's command center
             </p>
           </div>
@@ -68,37 +105,21 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        {/* Sidebar footer — members + settings */}
-        <div className="border-t border-border px-4 py-3 space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="flex -space-x-1.5">
-              {members.slice(0, 4).map((m) => (
-                <Avatar key={m.id} className="h-7 w-7 border-2 border-card">
-                  <AvatarFallback
-                    className={cn(
-                      "text-[10px] font-semibold text-member-foreground",
-                      MEMBER_COLORS[m.colorIndex] || "bg-muted",
-                    )}
-                  >
-                    {getMemberInitials(m.name)}
-                  </AvatarFallback>
-                </Avatar>
-              ))}
-              {members.length > 4 && (
-                <Avatar className="h-7 w-7 border-2 border-card">
-                  <AvatarFallback className="text-[10px] font-semibold bg-muted text-muted-foreground">
-                    +{members.length - 4}
-                  </AvatarFallback>
-                </Avatar>
-              )}
-            </div>
-          </div>
+        {/* Sidebar footer: one link to Settings, showing whose family it is */}
+        <div className="border-t border-border px-3 py-3">
           <Link
             to="/settings"
-            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            aria-label="Settings"
+            className={cn(
+              "flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+              location.pathname.startsWith("/settings")
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted",
+            )}
           >
-            <Settings className="h-5 w-5" />
-            Settings
+            <Settings className="h-5 w-5 shrink-0" />
+            <span className="flex-1">Settings</span>
+            <MemberStack members={members} />
           </Link>
         </div>
       </aside>
@@ -108,44 +129,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         {/* Mobile header — hidden on desktop. safe-area-top clears the iOS
             status bar (the Capacitor StatusBar plugin overlays the WebView). */}
         <header className="sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-card/95 backdrop-blur-sm border-b border-border md:hidden safe-area-top">
-          <div>
-            <h1 className="text-base font-semibold tracking-tight text-foreground">
+          <div className="min-w-0">
+            <p className="truncate text-base font-semibold tracking-tight text-foreground">
               {familyName || "Homebase"}
-            </h1>
-            <p className="text-[11px] text-muted-foreground">
+            </p>
+            <p className="truncate text-[11px] text-muted-foreground">
               Your family's command center
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex -space-x-1.5">
-              {members.slice(0, 4).map((m) => (
-                <Avatar key={m.id} className="h-7 w-7 border-2 border-card">
-                  <AvatarFallback
-                    className={cn(
-                      "text-[10px] font-semibold text-member-foreground",
-                      MEMBER_COLORS[m.colorIndex] || "bg-muted",
-                    )}
-                  >
-                    {getMemberInitials(m.name)}
-                  </AvatarFallback>
-                </Avatar>
-              ))}
-              {members.length > 4 && (
-                <Avatar className="h-7 w-7 border-2 border-card">
-                  <AvatarFallback className="text-[10px] font-semibold bg-muted text-muted-foreground">
-                    +{members.length - 4}
-                  </AvatarFallback>
-                </Avatar>
-              )}
-            </div>
-            <Link
-              to="/settings"
-              className="p-1.5 rounded-lg hover:bg-muted transition-colors"
-              aria-label="Settings"
-            >
-              <Settings className="h-4.5 w-4.5 text-muted-foreground" />
-            </Link>
-          </div>
+          <Link
+            to="/settings"
+            aria-label="Settings"
+            className="-mr-2 flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 hover:bg-muted transition-colors"
+          >
+            <MemberStack members={members} />
+            <Settings className="h-5 w-5 text-muted-foreground" />
+          </Link>
         </header>
 
         {/* Main content. Bottom padding clears the floating mobile nav AND
