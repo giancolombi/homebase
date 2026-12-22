@@ -192,21 +192,26 @@ export default function AddEventDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Recurrence</Label>
+              <Label htmlFor="event-repeats">Repeats</Label>
               <Select
                 value={recurrence}
                 onValueChange={(v) => setRecurrence(v as Recurrence)}
               >
-                <SelectTrigger>
+                <SelectTrigger id="event-repeats">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  <SelectItem value="daily">Daily</SelectItem>
-                  <SelectItem value="weekly">Weekly</SelectItem>
-                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="none">Does not repeat</SelectItem>
+                  <SelectItem value="daily">Every day</SelectItem>
+                  <SelectItem value="weekly">Every week</SelectItem>
+                  <SelectItem value="monthly">Every month</SelectItem>
                 </SelectContent>
               </Select>
+              {event && event.recurrence !== "none" && (
+                <p className="text-xs text-muted-foreground">
+                  This event repeats. Changes apply to every day it repeats.
+                </p>
+              )}
             </div>
             <Button
               onClick={handleSave}
@@ -234,7 +239,9 @@ export default function AddEventDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Delete this event?</AlertDialogTitle>
               <AlertDialogDescription className="break-words">
-                {`"${event.title}" will be removed from the family calendar for everyone. This cannot be undone.`}
+                {event.recurrence !== "none"
+                  ? `"${event.title}" repeats. Every day it repeats will be removed from the family calendar for everyone. This cannot be undone.`
+                  : `"${event.title}" will be removed from the family calendar for everyone. This cannot be undone.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

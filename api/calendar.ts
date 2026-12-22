@@ -645,7 +645,11 @@ router.get("/events", requireAuth, async (req: AuthRequest, res: Response) => {
       `SELECT id, member_id, title, description,
                 date, start_time, end_time, recurrence
          FROM calendar_events
-         WHERE family_id = $1 AND date BETWEEN $2 AND $3`,
+         WHERE family_id = $1
+           AND (date BETWEEN $2 AND $3
+                -- A repeating event that began before the range still
+                -- falls inside it; the client works out on which days.
+                OR (recurrence <> 'none' AND date <= $3))`,
       [familyId, startDate, endDate],
     );
 

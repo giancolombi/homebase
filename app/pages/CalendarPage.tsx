@@ -1,13 +1,5 @@
 import { useState, useMemo, type KeyboardEvent } from "react";
-import {
-  format,
-  addDays,
-  startOfWeek,
-  endOfWeek,
-  isToday,
-  isSameDay,
-  parseISO,
-} from "date-fns";
+import { format, addDays, startOfWeek, endOfWeek, isToday } from "date-fns";
 import { useFamilyStore } from "@/store/familyStore";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
 import { useAuth } from "@/contexts/AuthContext";
@@ -25,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import AddEventDialog from "@/components/calendar/AddEventDialog";
 import { layoutOverlaps } from "@/lib/calendarLayout";
+import { occursOn } from "@/lib/recurrence";
 import type { CalendarEvent, FamilyMember } from "@/types/family";
 
 const VISIBLE_START_HOUR = 6;
@@ -37,6 +30,14 @@ const HOURS = Array.from(
 function parseTimeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
+}
+
+/** The events that fall on a day, counting every day a repeating event
+ *  repeats. Each event stays as stored, with the date it first happens, so
+ *  opening one edits the whole series and never moves its start. */
+function eventsOn(events: CalendarEvent[], date: Date): CalendarEvent[] {
+  const day = format(date, "yyyy-MM-dd");
+  return events.filter((e) => occursOn(e.date.slice(0, 10), e.recurrence, day));
 }
 
 /** Events made in Homebase can be changed here. Synced events and task
@@ -223,8 +224,7 @@ export default function CalendarPage() {
     return [...events, ...taskEvents, ...externalEvents];
   }, [events, tasks, apiEvents, changedHere]);
 
-  const dayEvents = (date: Date) =>
-    allEvents.filter((e) => isSameDay(parseISO(e.date), date));
+  const dayEvents = (date: Date) => eventsOn(allEvents, date);
 
   const getMemberColor = (memberId: string) => {
     const m = members.find((m) => m.id === memberId);
@@ -605,9 +605,7 @@ function WeekView({
       </div>
 
       {weekDays.map((day) => {
-        const dayEvts = allEvents.filter((e) =>
-          isSameDay(parseISO(e.date), day),
-        );
+        const dayEvts = eventsOn(allEvents, day);
         return (
           <div key={day.toISOString()} className="space-y-1">
             <div
