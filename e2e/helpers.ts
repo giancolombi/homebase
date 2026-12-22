@@ -72,9 +72,12 @@ export async function signOut(page: Page): Promise<void> {
  */
 export async function signUpAndOnboard(
   page: Page,
-  options?: { email?: string; familyName?: string },
+  options?: { email?: string; familyName?: string; name?: string },
 ): Promise<string> {
-  const email = await signUp(page, options ? { email: options.email } : {});
+  const email = await signUp(page, {
+    email: options?.email,
+    name: options?.name,
+  });
   await page
     .getByPlaceholder("e.g. The Johnsons")
     .fill(options?.familyName ?? "E2E Family");

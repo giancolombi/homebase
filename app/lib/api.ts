@@ -447,12 +447,17 @@ export const devices = {
 
 // ---- Invite API ----
 
+/** `sent` is false when the email did not go out; the link still works. */
+export interface InviteSendResult {
+  message: string;
+  email: string;
+  sent: boolean;
+  inviteUrl: string;
+}
+
 export const invite = {
-  async send(
-    email: string,
-    familyId: string,
-  ): Promise<{ message: string; email?: string }> {
-    return request<{ message: string; email?: string }>("/api/invite/send", {
+  async send(email: string, familyId: string): Promise<InviteSendResult> {
+    return request<InviteSendResult>("/api/invite/send", {
       method: "POST",
       body: JSON.stringify({ email, familyId }),
     });
@@ -465,6 +470,7 @@ export const invite = {
     hasExistingAccount?: boolean;
     currentFamily?: string | null;
     isOwnerOfCurrentFamily?: boolean;
+    leaveBlocked?: string | null;
   }> {
     return request(`/api/invite/verify?${qs({ token })}`);
   },

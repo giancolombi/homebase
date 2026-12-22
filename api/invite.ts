@@ -8,6 +8,39 @@ import { sendInviteEmail, sendInviteAcceptedEmail } from "./lib/email.js";
 
 const router = Router();
 
+type LeaveBlocker = "members" | "banks";
+
+/**
+ * Why the owner of a family may not leave it by accepting an invite, or null
+ * when they may. An owner can walk away only from a family that is theirs
+ * alone: nobody else signs in to it, and no bank is linked to it (a linked
+ * bank would stay connected with nobody able to reach it). Nothing is
+ * deleted when they leave.
+ */
+async function ownerLeaveBlocker(
+  userId: string,
+  familyId: string,
+): Promise<LeaveBlocker | null> {
+  const others = await pool.query(
+    `SELECT 1 FROM family_members
+     WHERE family_id = $1 AND user_id IS NOT NULL AND user_id <> $2
+     LIMIT 1`,
+    [familyId, userId],
+  );
+  if (others.rows.length > 0) return "members";
+  const banks = await pool.query(
+    `SELECT 1 FROM plaid_items WHERE family_id = $1 LIMIT 1`,
+    [familyId],
+  );
+  return banks.rows.length > 0 ? "banks" : null;
+}
+
+function leaveBlockedMessage(blocker: LeaveBlocker, familyName: string) {
+  return blocker === "members"
+    ? `Other adults use "${familyName}", which you own, so you can't leave it to join another family.`
+    : `Unlink the banks connected to "${familyName}" before you leave it to join another family.`;
+}
+
 // POST /api/invite/send — send an invite email to a family member
 router.post("/send", requireAuth, async (req: AuthRequest, res: Response) => {
   const { memberId, email, familyId } = req.body;
@@ -96,14 +129,27 @@ router.post("/send", requireAuth, async (req: AuthRequest, res: Response) => {
     // Send the email
     const inviteUrl = `${APP_URL}/accept-invite?token=${inviteToken}`;
 
-    await sendInviteEmail({
-      to: member.email,
-      inviterName: req.user!.full_name || req.user!.email,
-      familyName: member.family_name,
+    // The email can fail (no provider key, rejected sender) without the
+    // invite being lost: the link is returned so the sender can pass it on
+    // themselves, and `sent` says truthfully whether the email went out.
+    let sent = false;
+    try {
+      ({ sent } = await sendInviteEmail({
+        to: member.email,
+        inviterName: req.user!.full_name || req.user!.email,
+        familyName: member.family_name,
+        inviteUrl,
+      }));
+    } catch (emailErr) {
+      console.error("Invite email failed:", emailErr);
+    }
+
+    res.json({
+      message: sent ? "Invite sent" : "Invite email not sent",
+      email: member.email,
+      sent,
       inviteUrl,
     });
-
-    res.json({ message: "Invite sent", email: member.email });
   } catch (err) {
     console.error("Send invite error:", err);
     res.status(500).json({ error: "Failed to send invite" });
@@ -172,33 +218,52 @@ router.post("/accept", requireAuth, async (req: AuthRequest, res: Response) => {
       [userId],
     );
 
-    if (existingMembership.rows.length > 0) {
-      const current = existingMembership.rows[0];
-
-      // Owners cannot leave their family
-      if (current.is_owner) {
+    // An owner may leave only a family that is theirs alone (someone who
+    // signed up before opening their invite). See ownerLeaveBlocker.
+    for (const current of existingMembership.rows) {
+      if (current.family_id === payload.familyId) {
+        res.status(400).json({ error: "You already belong to this family" });
+        return;
+      }
+      if (!current.is_owner) continue;
+      const blocker = await ownerLeaveBlocker(userId, current.family_id);
+      if (blocker) {
         res.status(400).json({
-          error: `You are the owner of "${current.family_name}". Transfer ownership or delete your family before joining another.`,
+          error: leaveBlockedMessage(blocker, current.family_name),
           isOwner: true,
           currentFamilyName: current.family_name,
         });
         return;
       }
-
-      // Remove user from their current family
-      await pool.query(
-        `UPDATE family_members SET user_id = NULL WHERE id = $1`,
-        [current.id],
-      );
     }
 
-    // Link user to the new family member
-    await pool.query(
-      `UPDATE family_members
-       SET user_id = $1, invite_status = 'accepted', invite_token = NULL
-       WHERE id = $2`,
-      [userId, payload.memberId],
-    );
+    // Leave the old family and join the new one together, so a failure
+    // between the two can't leave the account in no family at all.
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `UPDATE family_members SET user_id = NULL WHERE user_id = $1`,
+        [userId],
+      );
+      const linked = await client.query(
+        `UPDATE family_members
+         SET user_id = $1, invite_status = 'accepted', invite_token = NULL
+         WHERE id = $2 AND invite_token = $3`,
+        [userId, payload.memberId, token],
+      );
+      if (linked.rowCount !== 1) {
+        await client.query("ROLLBACK");
+        res.status(400).json({ error: "Invalid invite token" });
+        return;
+      }
+      await client.query("COMMIT");
+    } catch (txErr) {
+      await client.query("ROLLBACK");
+      throw txErr;
+    } finally {
+      client.release();
+    }
 
     // Notify the family owner that the invite was accepted. Best-effort —
     // accept response shouldn't fail if email or lookup fails.
@@ -291,18 +356,29 @@ router.get("/verify", async (req, res) => {
 
     let currentFamily = null;
     let isOwnerOfCurrentFamily = false;
+    let leaveBlocked: string | null = null;
 
     if (existingUser.rows.length > 0) {
       const membershipResult = await pool.query(
-        `SELECT fm.is_owner, f.name as family_name
+        `SELECT fm.is_owner, fm.family_id, f.name as family_name
          FROM family_members fm
          JOIN families f ON f.id = fm.family_id
          WHERE fm.user_id = $1`,
         [existingUser.rows[0].id],
       );
       if (membershipResult.rows.length > 0) {
-        currentFamily = membershipResult.rows[0].family_name;
-        isOwnerOfCurrentFamily = membershipResult.rows[0].is_owner;
+        const current = membershipResult.rows[0];
+        currentFamily = current.family_name;
+        isOwnerOfCurrentFamily = current.is_owner;
+        if (current.is_owner) {
+          const blocker = await ownerLeaveBlocker(
+            existingUser.rows[0].id,
+            current.family_id,
+          );
+          if (blocker) {
+            leaveBlocked = leaveBlockedMessage(blocker, current.family_name);
+          }
+        }
       }
     }
 
@@ -313,6 +389,9 @@ router.get("/verify", async (req, res) => {
       hasExistingAccount: existingUser.rows.length > 0,
       currentFamily,
       isOwnerOfCurrentFamily,
+      // Set when the invited account owns a family it may not leave; the
+      // accept page shows it instead of the join form.
+      leaveBlocked,
     });
   } catch (err) {
     if (err instanceof Error && err.name === "TokenExpiredError") {
