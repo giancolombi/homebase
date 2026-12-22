@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import { requireAuth, type AuthRequest } from "./auth.js";
 import pool from "./db.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
+import { dateOnly } from "./lib/dates.js";
 
 const router = Router();
 
@@ -97,7 +98,7 @@ async function loadTask(familyId: string, taskId: string) {
     title: row.title,
     description: row.description,
     categoryId: row.category_id,
-    deadline: row.deadline,
+    deadline: dateOnly(row.deadline),
     deadlineTime: row.deadline_time,
     recurrence: row.recurrence,
     status: row.status,
@@ -138,7 +139,7 @@ router.get("/", async (req: AuthRequest, res: Response) => {
         title: row.title,
         description: row.description,
         categoryId: row.category_id,
-        deadline: row.deadline,
+        deadline: dateOnly(row.deadline),
         deadlineTime: row.deadline_time,
         recurrence: row.recurrence,
         status: row.status,

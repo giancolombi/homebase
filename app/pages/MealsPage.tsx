@@ -17,6 +17,7 @@ import AddRecipeDialog from "@/components/meals/AddRecipeDialog";
 import FoodLabPanel from "@/components/foodlab/FoodLabPanel";
 import type { MealType } from "@/types/family";
 import { generateId } from "@/lib/memberColors";
+import { toast } from "@/hooks/use-toast";
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
 const MEAL_LABELS: Record<MealType, string> = {
@@ -100,6 +101,15 @@ export default function MealsPage() {
       category: info.category,
       checked: false,
     }));
+    // An empty week must not replace a list someone is shopping from.
+    if (items.length === 0) {
+      toast({
+        title: "Nothing to add",
+        description:
+          "No meals with ingredients are planned for this week. Your shopping list was left as it is.",
+      });
+      return;
+    }
     updateShoppingList(items);
     setShowShopping(true);
   };

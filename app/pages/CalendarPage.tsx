@@ -112,7 +112,7 @@ export default function CalendarPage() {
       .map((t) => ({
         id: `task-${t.id}`,
         title: `📋 ${t.title}`,
-        date: t.deadline!,
+        date: t.deadline!.slice(0, 10),
         startTime: t.deadlineTime || "09:00",
         endTime: t.deadlineTime
           ? format(

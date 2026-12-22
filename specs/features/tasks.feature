@@ -36,6 +36,16 @@ Feature: Tasks
     Then the row is created with `deadline: null`
     And no chip appears on the calendar for that task
 
+  Scenario: A task due today is not overdue
+    Given a task whose deadline is today
+    Then it is not marked overdue
+    And a task whose deadline was yesterday shows "Overdue" before its date
+
+  Scenario: A deadline reads as a day, also after a reload
+    Given a task with a deadline
+    Then the deadline shows as a weekday and date, such as "Tue, Dec 22"
+    And it shows the same after the page is reloaded
+
   Scenario: Recurring tasks
     When the user creates a task with `recurrence: "weekly"`
     Then the row stores `recurrence` as "weekly"

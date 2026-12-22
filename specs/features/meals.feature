@@ -66,6 +66,18 @@ Feature: Meals — recipes, weekly plan, shopping list
     And the list is grouped by category (Produce, Dairy, Pantry, etc.)
     And `updateShoppingList` persists the result
 
+  Scenario: The weekly plan is still there after a reload
+    Given a recipe is planned for a meal this week
+    When the page is reloaded, or the family opens Homebase on another device
+    Then the recipe still shows in that meal slot
+    And generating the shopping list still finds its ingredients
+
+  Scenario: Generating a list for a week with no meals keeps the current list
+    Given the shopping list has items
+    When someone presses "List" for a week with no planned meals
+    Then a message says there is nothing to add
+    And the shopping list is left as it is
+
   Scenario: Check off shopping items
     When the user clicks a shopping item's checkbox
     Then `toggleShoppingItem` flips its `checked` state
