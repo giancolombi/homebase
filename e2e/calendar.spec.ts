@@ -1,7 +1,43 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { signUpAndOnboard } from "./helpers";
 
 // Maps to scenarios in specs/features/calendar.feature.
+
+/** A request about one event: /api/calendar/events/<id>. */
+const isEventRequest = (url: string) =>
+  /\/api\/calendar\/events\/[^/?]+/.test(url);
+
+/** Add an event for today and wait until the server has it. Without times
+ *  it is 09:00–10:00, the dialog's default. */
+async function addEvent(
+  page: Page,
+  title: string,
+  times?: { start: string; end: string },
+) {
+  await page.getByRole("button", { name: "Event", exact: true }).click();
+  await page.getByPlaceholder("Event title").fill(title);
+  if (times) {
+    const inputs = page.getByRole("dialog").locator('input[type="time"]');
+    await inputs.nth(0).fill(times.start);
+    await inputs.nth(1).fill(times.end);
+  }
+  const [created] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/calendar/events") &&
+        r.request().method() === "POST",
+    ),
+    page.getByRole("button", { name: "Add Event" }).click(),
+  ]);
+  expect(created.ok()).toBe(true);
+}
+
+/** Reload as a fresh device: wipe the browser's copy of the family (keep the
+ *  sign-in), so only what the server has comes back. */
+async function reloadFromServer(page: Page) {
+  await page.evaluate(() => localStorage.removeItem("homebase-family-data"));
+  await page.reload();
+}
 
 test.describe("Calendar", () => {
   test("create a timed event and see it on the day view", async ({ page }) => {
@@ -67,6 +103,182 @@ test.describe("Calendar", () => {
     await expect(page.getByText("Synced Dinner")).toBeVisible({
       timeout: 10_000,
     });
+  });
+
+  test("edit an event and keep the change after a reload", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await addEvent(page, "Dentist");
+
+    await page.getByRole("button", { name: /Dentist/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Event" });
+    await expect(dialog.getByPlaceholder("Event title")).toHaveValue("Dentist");
+    const times = dialog.locator('input[type="time"]');
+    await expect(times.nth(0)).toHaveValue("09:00");
+    await expect(times.nth(1)).toHaveValue("10:00");
+
+    await dialog.getByPlaceholder("Event title").fill("Dentist check-up");
+    await times.nth(0).fill("14:00");
+    await times.nth(1).fill("15:30");
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (r) => isEventRequest(r.url()) && r.request().method() === "PUT",
+      ),
+      dialog.getByRole("button", { name: "Save Changes" }).click(),
+    ]);
+    expect(saved.ok()).toBe(true);
+
+    const showsTheEdit = async () => {
+      await expect(
+        page.getByText("Dentist check-up", { exact: true }),
+      ).toBeVisible({ timeout: 10_000 });
+      await expect(
+        page.getByText("14:00–15:30", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText("Dentist", { exact: true })).toHaveCount(0);
+    };
+    await showsTheEdit();
+    await reloadFromServer(page);
+    await showsTheEdit();
+
+    // The week view opens the same editor.
+    await page.getByRole("button", { name: "Week" }).click();
+    await page.getByRole("button", { name: /Dentist check-up/ }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Edit Event" })
+        .getByPlaceholder("Event title"),
+    ).toHaveValue("Dentist check-up");
+  });
+
+  test("move an event to another family member", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Add Member" }).first().click();
+    await page.getByPlaceholder("Enter name").fill("Sam");
+    await page.getByLabel(/Child \(managed account\)/).check();
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes("/api/family/members") &&
+          r.request().method() === "POST" &&
+          r.ok(),
+      ),
+      page.getByRole("button", { name: "Add Member" }).last().click(),
+    ]);
+
+    await page.goto("/");
+    await addEvent(page, "Swim class");
+    await page.getByRole("button", { name: /Swim class/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Event" });
+    // The first select in the dialog is "Assign to".
+    const assignee = dialog.getByRole("combobox").first();
+    await expect(assignee).not.toHaveText("Sam");
+    await assignee.click();
+    await page.getByRole("option", { name: "Sam" }).click();
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (r) => isEventRequest(r.url()) && r.request().method() === "PUT",
+      ),
+      dialog.getByRole("button", { name: "Save Changes" }).click(),
+    ]);
+    expect(saved.ok()).toBe(true);
+
+    // The server refuses a person who is not in this family.
+    const sent = saved.request();
+    const refused = await page.request.put(saved.url(), {
+      headers: { authorization: sent.headers()["authorization"] },
+      data: {
+        familyId: sent.postDataJSON().familyId,
+        title: "Swim class",
+        memberId: "00000000-0000-4000-8000-000000000000",
+      },
+    });
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: "Member not found in family",
+    });
+
+    await reloadFromServer(page);
+    await page.getByRole("button", { name: /Swim class/ }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Edit Event" })
+        .getByRole("combobox")
+        .first(),
+    ).toHaveText("Sam");
+  });
+
+  test("delete an event only after confirming", async ({ page }) => {
+    await signUpAndOnboard(page);
+    await addEvent(page, "Old plan");
+    // A different time: two events at the same time for one person overlap
+    // in the day view.
+    await addEvent(page, "Keeper", { start: "13:00", end: "14:00" });
+
+    await page.getByRole("button", { name: /Old plan/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Event" });
+    await dialog.getByRole("button", { name: "Delete Event" }).click();
+    const confirm = page.getByRole("alertdialog", {
+      name: "Delete this event?",
+    });
+    await expect(confirm).toContainText('"Old plan" will be removed');
+    await expect(confirm).toContainText("cannot be undone");
+
+    // Backing out keeps the event.
+    await confirm.getByRole("button", { name: "Keep Event" }).click();
+    await expect(confirm).toBeHidden();
+
+    await dialog.getByRole("button", { name: "Delete Event" }).click();
+    const [removed] = await Promise.all([
+      page.waitForResponse(
+        (r) => isEventRequest(r.url()) && r.request().method() === "DELETE",
+      ),
+      confirm.getByRole("button", { name: "Delete Event" }).click(),
+    ]);
+    expect(removed.ok()).toBe(true);
+    await expect(page.getByRole("button", { name: /Old plan/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Keeper/ })).toBeVisible();
+
+    // "Keeper" coming back proves the server's events have loaded before
+    // the deleted one is checked for.
+    await reloadFromServer(page);
+    await expect(page.getByRole("button", { name: /Keeper/ })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByRole("button", { name: /Old plan/ })).toHaveCount(0);
+  });
+
+  test("a task chip on the calendar is not an editable event", async ({
+    page,
+  }) => {
+    const now = new Date();
+    const two = (n: number) => String(n).padStart(2, "0");
+    const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+
+    await signUpAndOnboard(page);
+    await page.goto("/tasks");
+    await page.getByRole("button", { name: "Task", exact: true }).click();
+    await page.getByPlaceholder("Task title").fill("Renew passport");
+    await page.locator('input[type="date"]').fill(today);
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes("/api/tasks") &&
+          r.request().method() === "POST" &&
+          r.ok(),
+      ),
+      page.getByRole("button", { name: "Add Task" }).click(),
+    ]);
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Week" }).click();
+    const chip = page.getByText("Renew passport");
+    await expect(chip).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Renew passport/ }),
+    ).toHaveCount(0);
+    await chip.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   test("clicking a time slot preselects that time in Add Event", async ({

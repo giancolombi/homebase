@@ -66,10 +66,34 @@ Feature: Calendar — events, day/week view, task overlay
     # Events used to live only in this browser's localStorage — invisible
     # to the partner the shared calendar exists for.
 
-  Scenario: Event edits and deletions sync to the backend
-    When the user edits or deletes a Homebase event
-    Then `PUT /api/calendar/events/:id` / `DELETE /api/calendar/events/:id` run
+  Scenario: Edit a Homebase event
+    Given an event made in Homebase
+    When the user presses the event on the day or week view
+    Then the "Edit Event" dialog opens with the event's details filled in
+    When the user changes the title, description, date, time or recurrence
+    And presses "Save Changes"
+    Then the calendar shows the change at once
     And the change survives a reload with cleared local storage
+
+  Scenario: Move an event to another family member
+    Given a family with more than one member
+    When the user picks another person under "Assign to" in "Edit Event"
+    And presses "Save Changes"
+    Then the event belongs to that person, also after a reload
+    And the server refuses a person who is not in this family
+
+  Scenario: Delete a Homebase event
+    When the user presses "Delete Event" in the "Edit Event" dialog
+    Then a confirmation names the event and says it cannot be undone
+    When the user presses "Keep Event"
+    Then the event is still on the calendar
+    When the user presses "Delete Event" in the confirmation
+    Then the event disappears from the calendar
+    And it stays gone after a reload with cleared local storage
+
+  Scenario: Synced events and task chips are not editable here
+    Given an event synced from Google or Outlook, or a task chip
+    Then pressing it does not open the "Edit Event" dialog
 
   Scenario: Create an all-day event
     When the user enables "All day"

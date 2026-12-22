@@ -367,6 +367,7 @@ export const calendar = {
       startTime?: string;
       endTime?: string;
       recurrence?: string;
+      memberId?: string;
     },
   ): Promise<{ ok: true }> {
     return request<{ ok: true }>(`/api/calendar/events/${id}`, {

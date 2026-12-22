@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type KeyboardEvent } from "react";
 import {
   format,
   addDays,
@@ -35,6 +35,34 @@ const HOURS = Array.from(
 function parseTimeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
+}
+
+/** Events made in Homebase can be changed here. Synced events and task
+ *  chips cannot: they are changed where they come from. */
+function canEditEvent(event: CalendarEvent): boolean {
+  return !event.isTask && (!event.source || event.source === "homebase");
+}
+
+const EDITABLE_EVENT_CLASS =
+  "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Makes an editable event act as a button; adds nothing to the others. */
+function editProps(
+  event: CalendarEvent,
+  onEdit: (event: CalendarEvent) => void,
+) {
+  if (!canEditEvent(event)) return {};
+  return {
+    role: "button",
+    tabIndex: 0,
+    onClick: () => onEdit(event),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onEdit(event);
+      }
+    },
+  };
 }
 
 function isAllDayEvent(event: CalendarEvent): boolean {
@@ -81,6 +109,12 @@ export default function CalendarPage() {
   const [view, setView] = useState<"day" | "week">("day");
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [preselectedTime, setPreselectedTime] = useState<string | undefined>();
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  // Edits and deletes made on this page, laid over the fetched copy of an
+  // event until the next fetch brings the server's version. null = deleted.
+  const [changedHere, setChangedHere] = useState<
+    Record<string, CalendarEvent | null>
+  >({});
 
   const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -132,6 +166,7 @@ export default function CalendarPage() {
     const localEventIds = new Set(events.map((e) => e.id));
     const externalEvents: CalendarEvent[] = (apiEvents || [])
       .filter((e) => !(e.source === "homebase" && localEventIds.has(e.id)))
+      .filter((e) => changedHere[e.id] !== null)
       .map((e) => ({
         id: e.id,
         title:
@@ -147,10 +182,11 @@ export default function CalendarPage() {
         source: e.source,
         allDay: e.allDay,
         location: e.location || undefined,
+        ...changedHere[e.id],
       }));
 
     return [...events, ...taskEvents, ...externalEvents];
-  }, [events, tasks, apiEvents]);
+  }, [events, tasks, apiEvents, changedHere]);
 
   const dayEvents = (date: Date) =>
     allEvents.filter((e) => isSameDay(parseISO(e.date), date));
@@ -252,6 +288,7 @@ export default function CalendarPage() {
             events={dayEvents(selectedDate)}
             getMemberColor={getMemberColor}
             onSlotClick={handleSlotClick}
+            onEventClick={setEditingEvent}
             slotHeight={slotHeight}
           />
         ) : (
@@ -260,6 +297,7 @@ export default function CalendarPage() {
             allEvents={allEvents}
             members={members}
             getMemberColor={getMemberColor}
+            onEventClick={setEditingEvent}
           />
         )}
       </div>
@@ -274,6 +312,19 @@ export default function CalendarPage() {
         defaultDate={format(selectedDate, "yyyy-MM-dd")}
         defaultTime={preselectedTime}
       />
+      {editingEvent && (
+        <AddEventDialog
+          key={`edit-${editingEvent.id}`}
+          open
+          event={editingEvent}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setEditingEvent(null);
+          }}
+          onChanged={(id, next) =>
+            setChangedHere((prev) => ({ ...prev, [id]: next }))
+          }
+        />
+      )}
     </div>
   );
 }
@@ -282,6 +333,7 @@ function DayView({
   members,
   events,
   onSlotClick,
+  onEventClick,
   slotHeight,
 }: {
   date: Date;
@@ -289,6 +341,7 @@ function DayView({
   events: CalendarEvent[];
   getMemberColor: (id: string) => number;
   onSlotClick: (hour: number) => void;
+  onEventClick: (event: CalendarEvent) => void;
   slotHeight: number;
 }) {
   if (members.length === 0) {
@@ -357,10 +410,12 @@ function DayView({
                   <div
                     key={event.id}
                     title={event.title}
+                    {...editProps(event, onEventClick)}
                     className={cn(
                       "rounded-sm px-1.5 py-0.5 text-[10px] md:text-xs font-medium truncate border-l-2",
                       MEMBER_BG_LIGHT[colorIdx],
                       MEMBER_BORDER_COLORS[colorIdx],
+                      canEditEvent(event) && EDITABLE_EVENT_CLASS,
                     )}
                   >
                     {event.title}
@@ -389,10 +444,12 @@ function DayView({
                   <div
                     key={event.id}
                     title={`${event.title} (${event.startTime}–${event.endTime})`}
+                    {...editProps(event, onEventClick)}
                     className={cn(
                       "absolute left-0.5 right-0.5 rounded-md px-1 py-0.5 overflow-hidden border-l-2",
                       MEMBER_BG_LIGHT[colorIdx],
                       MEMBER_BORDER_COLORS[colorIdx],
+                      canEditEvent(event) && EDITABLE_EVENT_CLASS,
                     )}
                     style={{ top: `${top}px`, height: `${height}px` }}
                   >
@@ -428,11 +485,13 @@ function WeekView({
   allEvents,
   members,
   getMemberColor,
+  onEventClick,
 }: {
   weekDays: Date[];
   allEvents: CalendarEvent[];
   members: FamilyMember[];
   getMemberColor: (id: string) => number;
+  onEventClick: (event: CalendarEvent) => void;
 }) {
   return (
     <div className="p-3 md:p-6 space-y-2 md:space-y-3">
@@ -488,9 +547,11 @@ function WeekView({
                 {dayEvts.map((e) => (
                   <div
                     key={e.id}
+                    {...editProps(e, onEventClick)}
                     className={cn(
                       "flex items-center gap-2 md:gap-3 px-2 md:px-3 py-1.5 md:py-2 rounded-md",
                       MEMBER_BG_LIGHT[getMemberColor(e.memberId)],
+                      canEditEvent(e) && EDITABLE_EVENT_CLASS,
                     )}
                   >
                     <div

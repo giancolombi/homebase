@@ -745,8 +745,15 @@ router.put(
     const familyId = await resolveFamilyId(req, res);
     if (!familyId) return;
 
-    const { title, description, date, startTime, endTime, recurrence } =
-      req.body as Record<string, string | null | undefined>;
+    const {
+      title,
+      description,
+      date,
+      startTime,
+      endTime,
+      recurrence,
+      memberId,
+    } = req.body as Record<string, string | null | undefined>;
 
     const columns: Record<string, string | null | undefined> = {
       title,
@@ -755,6 +762,7 @@ router.put(
       start_time: startTime,
       end_time: endTime,
       recurrence,
+      member_id: memberId ?? undefined,
     };
     const sets: string[] = [];
     const values: unknown[] = [];
@@ -770,6 +778,19 @@ router.put(
     }
 
     try {
+      // Same rule as create: the event can only move to a member of this
+      // family.
+      if (memberId) {
+        const memberCheck = await pool.query(
+          `SELECT 1 FROM family_members WHERE id = $1 AND family_id = $2`,
+          [memberId, familyId],
+        );
+        if (memberCheck.rows.length === 0) {
+          res.status(400).json({ error: "Member not found in family" });
+          return;
+        }
+      }
+
       values.push(eventId, familyId);
       const result = await pool.query(
         `UPDATE calendar_events
