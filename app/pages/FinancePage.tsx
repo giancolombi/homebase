@@ -4,6 +4,7 @@ import { itemsOfKind, usePlanningStore } from "@/store/planningStore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import PageHeader from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 import {
   TrendingUp,
@@ -110,19 +111,9 @@ export default function FinancePage() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-3 md:px-6 md:py-4 bg-card border-b border-border">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg md:text-xl font-bold text-foreground">
-              Finance
-            </h2>
-            <p className="text-xs md:text-sm text-muted-foreground">
-              Our money, plans and goals
-            </p>
-          </div>
-          <ManageBankAccountsDialog />
-        </div>
-      </div>
+      <PageHeader title="Finance" subtitle="Our money, plans and goals">
+        <ManageBankAccountsDialog />
+      </PageHeader>
 
       <Tabs
         defaultValue="dashboard"
