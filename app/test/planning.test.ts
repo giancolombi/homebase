@@ -9,6 +9,7 @@ import {
 import {
   compareToBudget,
   monthlyAverage,
+  payeesByCategory,
   summarize,
   upcomingCosts,
 } from "@/lib/planning/cashflow";
@@ -296,6 +297,51 @@ describe("classifying transactions", () => {
     );
     expect(april.spending).toBe(300);
     expect(april.byCategory.debt_payments ?? 0).toBe(0);
+  });
+
+  it("uses the category the family chose for a payee", () => {
+    const flows = classifyTransactions(
+      [
+        tx("chk", "2031-03-02", -210, "INSURANCE", "FlexBenefits 0311"),
+        tx("chk", "2031-04-02", -210, "INSURANCE", "FlexBenefits 0412"),
+        tx("chk", "2031-04-05", -90, "INSURANCE", "Harbor Mutual"),
+      ],
+      accounts,
+      { flexbenefits: "health" },
+    );
+    expect(flows.map((f) => f.category)).toEqual([
+      "health",
+      "health",
+      "insurance",
+    ]);
+  });
+
+  it("ignores a saved category that is not one of ours", () => {
+    const [flow] = classifyTransactions(
+      [tx("chk", "2031-04-02", -210, "INSURANCE", "FlexBenefits 0412")],
+      accounts,
+      { flexbenefits: "not-a-category" },
+    );
+    expect(flow.category).toBe("insurance");
+  });
+
+  it("lists who the money in a category went to, biggest first", () => {
+    const flows = classifyTransactions(
+      [
+        tx("chk", "2031-04-02", -60, "ENTERTAINMENT", "Cinema 0402"),
+        tx("chk", "2031-04-20", -40, "ENTERTAINMENT", "Cinema 0420"),
+        tx("chk", "2031-04-09", -800, "ENTERTAINMENT", "Concert tickets"),
+        tx("chk", "2031-03-09", -500, "ENTERTAINMENT", "Theme park"),
+      ],
+      accounts,
+    );
+    const april = { start: "2031-04-01", end: "2031-04-30", label: "April" };
+    expect(payeesByCategory(flows, april, "household")).toEqual({
+      entertainment: [
+        { key: "concert tickets", name: "Concert tickets", total: 800 },
+        { key: "cinema", name: "Cinema 0402", total: 100 },
+      ],
+    });
   });
 
   it("counts a mortgage payment into a linked loan as housing", () => {

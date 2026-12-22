@@ -1,7 +1,7 @@
 // Period summaries, monthly averages, budget comparison and upcoming costs.
 
 import type { BudgetLine, MoneyScope, PlannedCost } from "@/types/planning";
-import { BUDGET_CATEGORIES, budgetCategory } from "./classify";
+import { BUDGET_CATEGORIES, budgetCategory, payeeKeyOf } from "./classify";
 import type { Flow } from "./classify";
 import {
   addMonthsToMonth,
@@ -163,6 +163,43 @@ export interface BudgetComparison {
 
 /** How many of the biggest overspends and underspends to flag. */
 const FLAG_COUNT = 3;
+export interface PayeeSpend {
+  /** How the payee is recognised: see `payeeKeyOf`. Empty when unnamed. */
+  key: string;
+  name: string;
+  total: number;
+}
+
+/** Who the spending in each category went to, biggest first. */
+export function payeesByCategory(
+  flows: Flow[],
+  range: DateRange,
+  scope: MoneyScope,
+): Record<string, PayeeSpend[]> {
+  const byCategory = new Map<string, Map<string, PayeeSpend>>();
+  for (const flow of flows) {
+    if (flow.kind !== "spending" || flow.scope !== scope) continue;
+    if (!inRange(flow.day, range)) continue;
+    const category = budgetCategory(flow.category).id;
+    if (!byCategory.has(category)) byCategory.set(category, new Map());
+    const payees = byCategory.get(category)!;
+    const key = payeeKeyOf(flow.tx);
+    const payee = payees.get(key) ?? {
+      key,
+      name: flow.tx.merchantName || flow.tx.description || "No name",
+      total: 0,
+    };
+    payee.total += flow.value;
+    payees.set(key, payee);
+  }
+  return Object.fromEntries(
+    [...byCategory].map(([category, payees]) => [
+      category,
+      [...payees.values()].sort((a, b) => b.total - a.total),
+    ]),
+  );
+}
+
 /** Ignore differences smaller than this (dollars) when flagging. */
 const FLAG_FLOOR = 25;
 
@@ -262,14 +299,6 @@ const RECURRING_CATEGORIES = new Set([
   "utilities",
 ]);
 
-function payeeKey(flow: Flow): string {
-  return (flow.tx.merchantName || flow.tx.description || "")
-    .toLowerCase()
-    .replace(/[0-9#*]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /**
  * Big costs to expect over the next 12 months: ones the family added, plus
  * bills from the last year that are not monthly (yearly premiums, taxes,
@@ -313,7 +342,7 @@ export function upcomingCosts(
     if (flow.value < BIG_COST_FLOOR) continue;
     const month = monthOf(flow.day);
     if (month < yearAgo || month > thisMonth) continue;
-    const key = payeeKey(flow);
+    const key = payeeKeyOf(flow.tx);
     if (!key) continue;
     if (!byPayee.has(key)) byPayee.set(key, []);
     byPayee.get(key)!.push(flow);
@@ -332,7 +361,7 @@ export function upcomingCosts(
     for (const flow of group) {
       const month = addMonthsToMonth(monthOf(flow.day), 12);
       if (month < thisMonth || month >= horizon) continue;
-      const key = `${payeeKey(flow)}|${month.slice(5)}`;
+      const key = `${payeeKeyOf(flow.tx)}|${month.slice(5)}`;
       if (hidden.includes(key)) continue;
       costs.push({
         month,

@@ -88,6 +88,16 @@ Feature: Family money dashboard
     Then the savings rate is what was saved divided by take-home pay, for the period and for the year to date
     And the net worth change over the period is shown
 
+  Scenario: A category shows who the money went to
+    When the user opens a category under "Spending by category"
+    Then the payees in that category for the period are listed with what each was paid, biggest first
+
+  Scenario: A payee can be moved to the right category
+    Given "Concert tickets" is counted under "Entertainment"
+    When the user opens "Entertainment" and changes the category for "Concert tickets" to "Travel"
+    Then every payment to "Concert tickets" is counted under "Travel" instead
+    And the choice is still there after the page is reloaded
+
   # ---- 3. Monthly cash flow ----------------------------------------------
 
   Scenario: The monthly leftover stands out
