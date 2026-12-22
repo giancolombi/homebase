@@ -316,6 +316,84 @@ test.describe("Calendar", () => {
     }
   });
 
+  // Regression: a repeating event showed on its first day only.
+  test("a weekly event shows on the same day every week", async ({ page }) => {
+    await signUpAndOnboard(page);
+
+    await page.getByRole("button", { name: "Event", exact: true }).click();
+    await page.getByPlaceholder("Event title").fill("Cleaner");
+    await page.getByLabel("Repeats").click();
+    await page.getByRole("option", { name: "Every week" }).click();
+    const [created] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes("/api/calendar/events") &&
+          r.request().method() === "POST",
+      ),
+      page.getByRole("button", { name: "Add Event" }).click(),
+    ]);
+    expect(created.ok()).toBe(true);
+
+    const cleaner = page.getByRole("button", { name: /Cleaner/ });
+    await expect(cleaner).toBeVisible();
+
+    // Not tomorrow.
+    const nextDay = page.getByRole("button", { name: "Next day" });
+    await nextDay.click();
+    await expect(page.getByText("Today", { exact: true })).toHaveCount(0);
+    await expect(cleaner).toHaveCount(0);
+
+    // A week on, same weekday: there again.
+    for (let i = 0; i < 6; i++) await nextDay.click();
+    await expect(cleaner).toBeVisible();
+
+    // Opening it there edits the series, and says so.
+    await cleaner.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Edit Event")).toBeVisible();
+    await expect(
+      dialog.getByText("Changes apply to every day it repeats."),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Delete Event" }).click();
+    await expect(
+      page.getByText("Every day it repeats will be removed"),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Keep Event" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // The week view lists it once in that week.
+    await page.getByRole("button", { name: "Week" }).click();
+    await expect(cleaner).toHaveCount(1);
+
+    // A device loading fresh from the server still has it five weeks on,
+    // in a week that starts after the event's own date.
+    await reloadFromServer(page);
+    await page.getByRole("button", { name: "Week" }).click();
+    const nextWeek = page.getByRole("button", { name: "Next week" });
+    for (let i = 0; i < 5; i++) await nextWeek.click();
+    await expect(cleaner).toHaveCount(1);
+
+    // Asked for a later week on its own, the server still returns it. An
+    // event older than the app's first load window depends on this.
+    const titles = await page.evaluate(async () => {
+      const token = localStorage.getItem("homebase-auth-token");
+      const familyId = JSON.parse(
+        localStorage.getItem("homebase-family-data") ?? "{}",
+      ).state?.familyId;
+      const day = (daysAhead: number) =>
+        new Date(Date.now() + daysAhead * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+      const res = await fetch(
+        `/api/calendar/events?familyId=${familyId}&startDate=${day(35)}&endDate=${day(41)}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      return ((await res.json()) as { title: string }[]).map((e) => e.title);
+    });
+    expect(titles).toContain("Cleaner");
+  });
+
   test("an event's words always fit inside its box", async ({ page }) => {
     await signUpAndOnboard(page);
     await addEvent(page, "Quick call with the plumber", {

@@ -66,6 +66,28 @@ Feature: Calendar — events, day/week view, task overlay
     # Events used to live only in this browser's localStorage — invisible
     # to the partner the shared calendar exists for.
 
+  Scenario: A repeating event shows on every day it repeats
+    Given an event set to repeat every week
+    Then it shows on its first day
+    And it does not show on the days in between
+    And it shows on the same weekday of every later week, in the day and week views
+    And it still shows weeks later on a device that loads the calendar fresh from the server
+    # It used to show on its first day only.
+
+  Scenario: Daily and monthly events
+    Given an event set to repeat every day
+    Then it shows on every day from its first
+    Given an event set to repeat every month on the 31st
+    Then it shows on the 31st, or on the last day of a shorter month
+
+  Scenario: Editing or deleting a repeating event covers every day it repeats
+    Given an event that repeats
+    When the user opens it from any day it shows on
+    Then "Edit Event" says that changes apply to every day it repeats
+    And the event keeps the date it first happened on
+    When the user presses "Delete Event"
+    Then the confirmation says every day it repeats will be removed
+
   Scenario: Edit a Homebase event
     Given an event made in Homebase
     When the user presses the event on the day or week view
