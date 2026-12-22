@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import AddEventDialog from "@/components/calendar/AddEventDialog";
+import { layoutOverlaps } from "@/lib/calendarLayout";
 import type { CalendarEvent, FamilyMember } from "@/types/family";
 
 const VISIBLE_START_HOUR = 6;
@@ -63,6 +64,35 @@ function editProps(
       }
     },
   };
+}
+
+// The time column repeats the people columns' header and all-day rows, left
+// empty, so each hour label sits level with its row. Shared class strings
+// keep the two the same height.
+const DAY_HEADER_CLASS =
+  "sticky top-0 z-10 bg-card border-b border-border px-1 py-1.5 md:py-2 text-center";
+const DAY_HEADER_AVATAR_CLASS = "h-6 w-6 md:h-8 md:w-8 mx-auto mb-0.5";
+const DAY_HEADER_NAME_CLASS =
+  "text-[10px] md:text-xs font-medium text-foreground truncate";
+const ALL_DAY_STRIP_CLASS =
+  "border-b border-border bg-muted/20 px-1 py-1 space-y-1";
+const ALL_DAY_CHIP_CLASS =
+  "rounded-sm px-1.5 py-0.5 text-[10px] md:text-xs font-medium truncate border-l-2";
+
+function EmptyAllDayRows({ count }: { count: number }) {
+  return (
+    <>
+      {Array.from({ length: Math.max(count, 0) }, (_, i) => (
+        <div
+          key={i}
+          aria-hidden
+          className={cn(ALL_DAY_CHIP_CLASS, "invisible")}
+        >
+          &nbsp;
+        </div>
+      ))}
+    </>
+  );
 }
 
 function isAllDayEvent(event: CalendarEvent): boolean {
@@ -352,13 +382,33 @@ function DayView({
     );
   }
 
+  // Every column gets the same number of all-day rows, so one person's
+  // all-day events cannot push their hours out of line with the others.
+  const allDayRows = Math.max(
+    0,
+    ...members.map(
+      (m) =>
+        events.filter((e) => e.memberId === m.id && isAllDayEvent(e)).length,
+    ),
+  );
+
   return (
     <div className="flex">
       {/* Time column */}
       <div className="w-12 md:w-16 flex-shrink-0 border-r border-border">
+        <div aria-hidden className={DAY_HEADER_CLASS}>
+          <div className={DAY_HEADER_AVATAR_CLASS} />
+          <p className={DAY_HEADER_NAME_CLASS}>&nbsp;</p>
+        </div>
+        {allDayRows > 0 && (
+          <div aria-hidden className={ALL_DAY_STRIP_CLASS}>
+            <EmptyAllDayRows count={allDayRows} />
+          </div>
+        )}
         {HOURS.map((h) => (
           <div
             key={h}
+            data-testid={`hour-label-${h}`}
             className="h-16 md:h-20 flex items-start justify-end pr-2 pt-0.5"
           >
             <span className="text-[10px] md:text-xs text-muted-foreground">
@@ -380,6 +430,20 @@ function DayView({
         const allDayEvents = memberEvents.filter(isAllDayEvent);
         const timedEvents = memberEvents.filter((e) => !isAllDayEvent(e));
         const colorIdx = member.colorIndex;
+        // Events that overlap on screen sit side by side, so none hides
+        // another. Measured on the drawn boxes, because a very short event
+        // is drawn taller than its real length.
+        const timedLayouts = timedEvents.map((event) => ({
+          event,
+          ...getTimedLayout(event, slotHeight),
+        }));
+        const sideBySide = layoutOverlaps(
+          timedLayouts.map((l) => ({
+            id: l.event.id,
+            start: l.top,
+            end: l.top + l.height,
+          })),
+        );
 
         return (
           <div
@@ -387,8 +451,8 @@ function DayView({
             className="flex-1 min-w-0 border-r border-border last:border-r-0"
           >
             {/* Member header */}
-            <div className="sticky top-0 z-10 bg-card border-b border-border px-1 py-1.5 md:py-2 text-center">
-              <Avatar className="h-6 w-6 md:h-8 md:w-8 mx-auto mb-0.5">
+            <div className={DAY_HEADER_CLASS}>
+              <Avatar className={DAY_HEADER_AVATAR_CLASS}>
                 <AvatarFallback
                   className={cn(
                     "text-[8px] md:text-xs font-bold text-member-foreground",
@@ -398,21 +462,21 @@ function DayView({
                   {getMemberInitials(member.name)}
                 </AvatarFallback>
               </Avatar>
-              <p className="text-[10px] md:text-xs font-medium text-foreground truncate">
+              <p className={DAY_HEADER_NAME_CLASS}>
                 {member.name.split(" ")[0]}
               </p>
             </div>
 
             {/* All-day events strip */}
-            {allDayEvents.length > 0 && (
-              <div className="border-b border-border bg-muted/20 px-1 py-1 space-y-1">
+            {allDayRows > 0 && (
+              <div className={ALL_DAY_STRIP_CLASS}>
                 {allDayEvents.map((event) => (
                   <div
                     key={event.id}
                     title={event.title}
                     {...editProps(event, onEventClick)}
                     className={cn(
-                      "rounded-sm px-1.5 py-0.5 text-[10px] md:text-xs font-medium truncate border-l-2",
+                      ALL_DAY_CHIP_CLASS,
                       MEMBER_BG_LIGHT[colorIdx],
                       MEMBER_BORDER_COLORS[colorIdx],
                       canEditEvent(event) && EDITABLE_EVENT_CLASS,
@@ -421,6 +485,7 @@ function DayView({
                     {event.title}
                   </div>
                 ))}
+                <EmptyAllDayRows count={allDayRows - allDayEvents.length} />
               </div>
             )}
 
@@ -436,42 +501,54 @@ function DayView({
               ))}
 
               {/* Timed events */}
-              {timedEvents.map((event) => {
-                const { top, height, startsBeforeWindow, endsAfterWindow } =
-                  getTimedLayout(event, slotHeight);
+              {timedLayouts.map(
+                ({
+                  event,
+                  top,
+                  height,
+                  startsBeforeWindow,
+                  endsAfterWindow,
+                }) => {
+                  const { column, columns } = sideBySide[event.id];
 
-                return (
-                  <div
-                    key={event.id}
-                    title={`${event.title} (${event.startTime}–${event.endTime})`}
-                    {...editProps(event, onEventClick)}
-                    className={cn(
-                      "absolute left-0.5 right-0.5 rounded-md px-1 py-0.5 overflow-hidden border-l-2",
-                      MEMBER_BG_LIGHT[colorIdx],
-                      MEMBER_BORDER_COLORS[colorIdx],
-                      canEditEvent(event) && EDITABLE_EVENT_CLASS,
-                    )}
-                    style={{ top: `${top}px`, height: `${height}px` }}
-                  >
-                    {startsBeforeWindow && (
-                      <p className="text-[8px] md:text-[10px] text-muted-foreground leading-none">
-                        ↑ starts {event.startTime}
+                  return (
+                    <div
+                      key={event.id}
+                      title={`${event.title} (${event.startTime}–${event.endTime})`}
+                      {...editProps(event, onEventClick)}
+                      className={cn(
+                        "absolute rounded-md px-1 py-0.5 overflow-hidden border-l-2",
+                        MEMBER_BG_LIGHT[colorIdx],
+                        MEMBER_BORDER_COLORS[colorIdx],
+                        canEditEvent(event) && EDITABLE_EVENT_CLASS,
+                      )}
+                      style={{
+                        top: `${top}px`,
+                        height: `${height}px`,
+                        left: `calc(${(column / columns) * 100}% + 2px)`,
+                        width: `calc(${100 / columns}% - 4px)`,
+                      }}
+                    >
+                      {startsBeforeWindow && (
+                        <p className="text-[8px] md:text-[10px] text-muted-foreground leading-none">
+                          ↑ starts {event.startTime}
+                        </p>
+                      )}
+                      <p className="text-[10px] md:text-xs font-semibold text-foreground truncate">
+                        {event.title}
                       </p>
-                    )}
-                    <p className="text-[10px] md:text-xs font-semibold text-foreground truncate">
-                      {event.title}
-                    </p>
-                    <p className="text-[9px] md:text-[11px] text-muted-foreground">
-                      {event.startTime}–{event.endTime}
-                    </p>
-                    {endsAfterWindow && (
-                      <p className="text-[8px] md:text-[10px] text-muted-foreground leading-none">
-                        ↓ ends {event.endTime}
+                      <p className="text-[9px] md:text-[11px] text-muted-foreground">
+                        {event.startTime}–{event.endTime}
                       </p>
-                    )}
-                  </div>
-                );
-              })}
+                      {endsAfterWindow && (
+                        <p className="text-[8px] md:text-[10px] text-muted-foreground leading-none">
+                          ↓ ends {event.endTime}
+                        </p>
+                      )}
+                    </div>
+                  );
+                },
+              )}
             </div>
           </div>
         );
