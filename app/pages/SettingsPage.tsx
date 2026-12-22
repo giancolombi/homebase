@@ -27,7 +27,8 @@ import { AddMemberDialog } from "@/components/settings/AddMemberDialog";
 import { EditProfileDialog } from "@/components/settings/EditProfileDialog";
 import { AppleConnectDialog } from "@/components/settings/AppleConnectDialog";
 import EventKitConnectCard from "@/components/calendar/EventKitConnectCard";
-import { calendar, invite } from "@/lib/api";
+import { InviteLinkDialog } from "@/components/settings/InviteLinkDialog";
+import { calendar, invite, type InviteSendResult } from "@/lib/api";
 import { openOAuth } from "@/lib/oauthBrowser";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -108,6 +109,9 @@ export default function SettingsPage() {
     );
 
   const [sendingInvite, setSendingInvite] = useState<string | null>(null);
+  const [inviteResult, setInviteResult] = useState<InviteSendResult | null>(
+    null,
+  );
 
   const handleSendInvite = async (
     memberEmail: string,
@@ -116,13 +120,8 @@ export default function SettingsPage() {
     if (!familyId) return;
     setSendingInvite(localMemberId);
     try {
-      const result = await invite.send(memberEmail, familyId);
-      toast({
-        title: "Invite sent!",
-        description: result.email
-          ? `Email sent to ${result.email}`
-          : result.message,
-      });
+      // The dialog says whether the email went out and offers the link.
+      setInviteResult(await invite.send(memberEmail, familyId));
     } catch (err) {
       toast({
         title: "Failed to send invite",
@@ -139,6 +138,10 @@ export default function SettingsPage() {
         familyId={familyId ?? null}
         open={appleDialogOpen}
         onOpenChange={setAppleDialogOpen}
+      />
+      <InviteLinkDialog
+        result={inviteResult}
+        onClose={() => setInviteResult(null)}
       />
       <header className="sticky top-0 z-30 flex items-center gap-3 px-4 py-3 md:px-6 md:py-4 bg-card/95 backdrop-blur-sm border-b border-border">
         <button

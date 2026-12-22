@@ -95,6 +95,9 @@ function AppRoutes() {
   if (!onboardingComplete) {
     return (
       <Routes>
+        {/* Someone who signed up before opening their invite lands here
+            with no family yet: the invite must still open. */}
+        <Route path="/accept-invite" element={<AcceptInvitePage />} />
         <Route path="*" element={<OnboardingFlow />} />
       </Routes>
     );
@@ -149,6 +152,7 @@ function AppRoutes() {
           }
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/accept-invite" element={<AcceptInvitePage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="*" element={<NotFound />} />

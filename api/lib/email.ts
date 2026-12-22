@@ -41,12 +41,19 @@ async function sendOrLog(options: {
     );
     return { sent: false };
   }
-  await client.emails.send({
+  // Resend reports a rejected send (bad sender domain, bad key, rate limit)
+  // in its return value instead of throwing, so check it: callers tell the
+  // user whether the email really went out.
+  const { error } = await client.emails.send({
     from: FROM_EMAIL,
     to: options.to,
     subject: options.subject,
     html: options.html,
   });
+  if (error) {
+    console.error(`[email] send failed: ${error.name}: ${error.message}`);
+    return { sent: false };
+  }
   return { sent: true };
 }
 

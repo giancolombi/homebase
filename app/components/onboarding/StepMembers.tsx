@@ -197,8 +197,8 @@ export default function StepMembers({
           </div>
           {role === "adult" && (
             <p className="text-[11px] text-muted-foreground">
-              Adults will receive an email invite to connect their own calendars
-              and collaborate.
+              After setup, send each adult their invite from Settings so they
+              can sign in and connect their own calendars.
             </p>
           )}
           {role === "child" && (

@@ -11,6 +11,25 @@ Feature: Family invites
     And a JWT with `purpose: "invite"`, 7-day expiry, memberId/familyId/email is generated
     And it's stored on `family_members.invite_token` with `invite_sent_at = now()`
     And `sendInviteEmail` fires (or logs in dev) with a link to /accept-invite?token=<jwt>
+    And the response says whether the email went out (`sent`) and carries the invite link
+
+  Scenario: The sender can copy the invite link
+    Given an adult member with an email who has not joined yet
+    When someone presses "Send Invite" in Settings
+    Then a dialog says "Invite sent" or "Email not sent", whichever is true
+    And it shows the invite link with a "Copy link" button
+    # So the invite can go by text or chat when email fails or goes unread.
+
+  Scenario: An email the provider rejects is not reported as sent
+    Given the email provider refuses the message (bad sender domain, bad key)
+    When an invite is sent
+    Then the response has `sent: false`
+    And Settings shows "Email not sent" with the link to pass on by hand
+
+  Scenario: Adding an adult does not promise an automatic email
+    When someone adds an adult in onboarding or in Settings
+    Then the screen says to send their invite from Settings
+    And no email goes out until "Send Invite" is pressed
 
   Scenario: Send-invite when the invitee already has an account
     Given the invited email already corresponds to a Homebase user
@@ -38,6 +57,24 @@ Feature: Family invites
 
   Scenario: Verify a token whose member status is already "accepted"
     Then the API returns 400 with "Invite already accepted"
+
+  # ---- Opening the link while signed in ------------------------------------
+
+  Scenario: The invite opens while signed in as the invited person
+    Given the invited person is already signed in to Homebase
+    When they open the invite link
+    Then the page shows the family they are invited to
+    And they join with one button, without typing a password
+
+  Scenario: The invite opens while signed in as someone else
+    Given a person signed in under a different email opens the invite link
+    Then the page says who the invite was sent to and who is signed in
+    And "Sign out and continue" signs them out and shows the join form
+
+  Scenario: The invite opens before onboarding is finished
+    Given the invited person signed up but has not set up a family
+    When they open the invite link
+    Then the invite page shows instead of the onboarding wizard
 
   # ---- Accept ------------------------------------------------------------
 
@@ -70,11 +107,29 @@ Feature: Family invites
     Then their previous membership is detached (user_id = NULL on family A's row)
     And they're linked to family B
 
-  Scenario: Owners cannot leave their own family by accepting an invite
-    Given the recipient is the owner of family A
-    When they attempt to accept an invite to family B
-    Then the API returns 400 with "transfer ownership or delete first"
+  Scenario: Someone who set up a family alone can leave it and join
+    Given the recipient owns family A, nobody else signs in to it, and it has no linked bank
+    When they open the invite to family B
+    Then the page says joining leaves family A behind and nothing moves over
+    And accepting links them to family B
+    And family A's data is left in place, not deleted
+
+  Scenario: An owner cannot leave a family other adults use
+    Given the recipient owns family A and another adult signs in to it
+    When they open or accept an invite to family B
+    Then they see that other adults use family A, so they can't leave it
     And nothing changes
+
+  Scenario: An owner cannot leave a family with a linked bank
+    Given the recipient owns family A and a bank is linked to it
+    When they open or accept an invite to family B
+    Then they are told to unlink the banks first
+    And nothing changes
+
+  Scenario: Leaving one family and joining another happen together
+    When accepting an invite moves a person from family A to family B
+    Then both changes are saved in one database transaction
+    And a failure leaves them in family A
 
   Scenario: Accept with an invalid token
     When the JWT signature is wrong

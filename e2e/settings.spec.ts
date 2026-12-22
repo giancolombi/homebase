@@ -21,9 +21,9 @@ test.describe("Settings", () => {
     await page.getByRole("button", { name: "Add Member" }).first().click();
 
     // Dialog uses placeholder "Enter name" + "email@example.com" and a
-    // RadioGroup labeled "Adult (will receive invite)" / "Child (managed account)".
+    // RadioGroup labeled "Adult (invite them after adding)" / "Child (managed account)".
     await page.getByPlaceholder("Enter name").fill("Alex");
-    await page.getByLabel(/Adult \(will receive invite\)/).check();
+    await page.getByLabel(/Adult \(invite them after adding\)/).check();
     await page.getByPlaceholder("email@example.com").fill("alex@example.com");
 
     // Submit — second "Add Member" button is the dialog footer button.

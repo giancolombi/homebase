@@ -116,7 +116,7 @@ export function AddMemberDialog() {
                   htmlFor="role-adult"
                   className="font-normal cursor-pointer"
                 >
-                  Adult (will receive invite)
+                  Adult (invite them after adding)
                 </Label>
               </div>
               <div className="flex items-center space-x-2">
