@@ -1,3 +1,6 @@
+import { wallClock } from "./zonedTime.js";
+import type { WallClock } from "./zonedTime.js";
+
 export interface NormalizedEvent {
   externalId: string;
   title: string;
@@ -10,11 +13,100 @@ export interface NormalizedEvent {
   rawData: unknown;
 }
 
-function formatTime(isoDateTime: string): { date: string; time: string } {
-  const d = new Date(isoDateTime);
+export interface GoogleEvent {
+  id: string;
+  summary?: string;
+  description?: string;
+  location?: string;
+  start: { dateTime?: string; date?: string };
+  end: { dateTime?: string; date?: string };
+  status?: string;
+}
+
+export interface OutlookEvent {
+  id: string;
+  subject?: string;
+  bodyPreview?: string;
+  location?: { displayName?: string };
+  start: { dateTime: string; timeZone: string };
+  end: { dateTime: string; timeZone: string };
+  isAllDay?: boolean;
+}
+
+/** Reads a Google time in the person's time zone. Without one, keeps the
+ *  clock time as Google wrote it, which is in the calendar's own zone. */
+function googleClock(dateTime: string, timeZone?: string): WallClock {
+  if (timeZone) return wallClock(new Date(dateTime), timeZone);
+  const written = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(dateTime);
+  if (written) return { date: written[1], time: written[2] };
+  return wallClock(new Date(dateTime), "UTC");
+}
+
+export function normalizeGoogleEvent(
+  event: GoogleEvent,
+  timeZone?: string,
+): NormalizedEvent {
+  const base = {
+    externalId: event.id,
+    title: event.summary || "(No title)",
+    description: event.description || null,
+    location: event.location || null,
+    rawData: event,
+  };
+
+  if (!event.start.dateTime) {
+    return {
+      ...base,
+      date: event.start.date!,
+      startTime: "00:00",
+      endTime: "23:59",
+      allDay: true,
+    };
+  }
+
+  const start = googleClock(event.start.dateTime, timeZone);
+  const end = googleClock(event.end.dateTime!, timeZone);
   return {
-    date: d.toISOString().split("T")[0],
-    time: d.toTimeString().slice(0, 5), // HH:mm
+    ...base,
+    date: start.date,
+    startTime: start.time,
+    endTime: end.time,
+    allDay: false,
+  };
+}
+
+export function normalizeOutlookEvent(
+  event: OutlookEvent,
+  timeZone?: string,
+): NormalizedEvent {
+  const base = {
+    externalId: event.id,
+    title: event.subject || "(No title)",
+    description: event.bodyPreview || null,
+    location: event.location?.displayName || null,
+    rawData: event,
+  };
+
+  if (event.isAllDay) {
+    return {
+      ...base,
+      date: event.start.dateTime.split("T")[0],
+      startTime: "00:00",
+      endTime: "23:59",
+      allDay: true,
+    };
+  }
+
+  // Microsoft Graph returns UTC times for calendarView.
+  const zone = timeZone ?? "UTC";
+  const start = wallClock(new Date(event.start.dateTime + "Z"), zone);
+  const end = wallClock(new Date(event.end.dateTime + "Z"), zone);
+  return {
+    ...base,
+    date: start.date,
+    startTime: start.time,
+    endTime: end.time,
+    allDay: false,
   };
 }
 
@@ -22,6 +114,7 @@ async function fetchGoogleEvents(
   accessToken: string,
   timeMin: string,
   timeMax: string,
+  timeZone?: string,
 ): Promise<NormalizedEvent[]> {
   const params = new URLSearchParams({
     timeMin: new Date(timeMin).toISOString(),
@@ -41,58 +134,18 @@ async function fetchGoogleEvents(
     throw new Error(`Google Calendar API error: ${error}`);
   }
 
-  const data = (await res.json()) as {
-    items: Array<{
-      id: string;
-      summary?: string;
-      description?: string;
-      location?: string;
-      start: { dateTime?: string; date?: string };
-      end: { dateTime?: string; date?: string };
-      status?: string;
-    }>;
-  };
+  const data = (await res.json()) as { items: GoogleEvent[] };
 
   return (data.items || [])
     .filter((e) => e.status !== "cancelled")
-    .map((event) => {
-      const allDay = !event.start.dateTime;
-
-      if (allDay) {
-        return {
-          externalId: event.id,
-          title: event.summary || "(No title)",
-          description: event.description || null,
-          date: event.start.date!,
-          startTime: "00:00",
-          endTime: "23:59",
-          allDay: true,
-          location: event.location || null,
-          rawData: event,
-        };
-      }
-
-      const start = formatTime(event.start.dateTime!);
-      const end = formatTime(event.end.dateTime!);
-
-      return {
-        externalId: event.id,
-        title: event.summary || "(No title)",
-        description: event.description || null,
-        date: start.date,
-        startTime: start.time,
-        endTime: end.time,
-        allDay: false,
-        location: event.location || null,
-        rawData: event,
-      };
-    });
+    .map((event) => normalizeGoogleEvent(event, timeZone));
 }
 
 async function fetchOutlookEvents(
   accessToken: string,
   timeMin: string,
   timeMax: string,
+  timeZone?: string,
 ): Promise<NormalizedEvent[]> {
   const params = new URLSearchParams({
     startDateTime: new Date(timeMin).toISOString(),
@@ -112,50 +165,11 @@ async function fetchOutlookEvents(
     throw new Error(`Microsoft Graph API error: ${error}`);
   }
 
-  const data = (await res.json()) as {
-    value: Array<{
-      id: string;
-      subject?: string;
-      bodyPreview?: string;
-      location?: { displayName?: string };
-      start: { dateTime: string; timeZone: string };
-      end: { dateTime: string; timeZone: string };
-      isAllDay?: boolean;
-    }>;
-  };
+  const data = (await res.json()) as { value: OutlookEvent[] };
 
-  return (data.value || []).map((event) => {
-    if (event.isAllDay) {
-      const date = event.start.dateTime.split("T")[0];
-      return {
-        externalId: event.id,
-        title: event.subject || "(No title)",
-        description: event.bodyPreview || null,
-        date,
-        startTime: "00:00",
-        endTime: "23:59",
-        allDay: true,
-        location: event.location?.displayName || null,
-        rawData: event,
-      };
-    }
-
-    // Microsoft Graph returns UTC times for calendarView
-    const start = formatTime(event.start.dateTime + "Z");
-    const end = formatTime(event.end.dateTime + "Z");
-
-    return {
-      externalId: event.id,
-      title: event.subject || "(No title)",
-      description: event.bodyPreview || null,
-      date: start.date,
-      startTime: start.time,
-      endTime: end.time,
-      allDay: false,
-      location: event.location?.displayName || null,
-      rawData: event,
-    };
-  });
+  return (data.value || []).map((event) =>
+    normalizeOutlookEvent(event, timeZone),
+  );
 }
 
 export async function fetchEvents(
@@ -163,12 +177,13 @@ export async function fetchEvents(
   accessToken: string,
   timeMin: string,
   timeMax: string,
+  timeZone?: string,
 ): Promise<NormalizedEvent[]> {
   if (provider === "google") {
-    return fetchGoogleEvents(accessToken, timeMin, timeMax);
+    return fetchGoogleEvents(accessToken, timeMin, timeMax, timeZone);
   }
   if (provider === "outlook") {
-    return fetchOutlookEvents(accessToken, timeMin, timeMax);
+    return fetchOutlookEvents(accessToken, timeMin, timeMax, timeZone);
   }
   throw new Error(`Unsupported provider: ${provider}`);
 }

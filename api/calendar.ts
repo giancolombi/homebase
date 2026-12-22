@@ -14,6 +14,8 @@ import {
   getUserEmail,
 } from "./lib/oauth.js";
 import { fetchEvents } from "./lib/calendarProviders.js";
+import { dateOnly } from "./lib/dates.js";
+import { isTimeZone } from "./lib/zonedTime.js";
 import { validateAppleCredentials, fetchAppleEvents } from "./lib/caldav.js";
 import { errorMessage } from "./lib/errors.js";
 
@@ -501,6 +503,13 @@ router.post(
       const { accessToken, provider, memberId, familyId, externalEmail } =
         await getValidAccessToken(connectionId);
 
+      // The person's own time zone, sent by their browser, so each event is
+      // stored at the hour they see in their calendar. The server's clock is
+      // on UTC and is not theirs.
+      const sentZone = (req.body as { timeZone?: unknown } | undefined)
+        ?.timeZone;
+      const timeZone = isTimeZone(sentZone) ? sentZone : undefined;
+
       // Fetch 30 days back, 60 days forward
       const now = new Date();
       const timeMin = new Date(
@@ -517,8 +526,15 @@ router.post(
               accessToken,
               timeMin,
               timeMax,
+              timeZone,
             )
-          : await fetchEvents(provider, accessToken, timeMin, timeMax);
+          : await fetchEvents(
+              provider,
+              accessToken,
+              timeMin,
+              timeMax,
+              timeZone,
+            );
 
       // Upsert events
       for (const event of events) {
@@ -649,7 +665,7 @@ router.get("/events", requireAuth, async (req: AuthRequest, res: Response) => {
         memberId: row.member_id,
         title: row.title,
         description: row.description,
-        date: row.date.toISOString().split("T")[0],
+        date: dateOnly(row.date),
         startTime: row.start_time,
         endTime: row.end_time,
         recurrence: row.recurrence,
@@ -660,7 +676,7 @@ router.get("/events", requireAuth, async (req: AuthRequest, res: Response) => {
         memberId: row.member_id,
         title: row.title,
         description: row.description,
-        date: row.date.toISOString().split("T")[0],
+        date: dateOnly(row.date),
         startTime: row.start_time,
         endTime: row.end_time,
         recurrence: "none" as const,
@@ -970,9 +986,10 @@ router.post(
             event.title,
             event.description ?? null,
             event.date,
-            event.startTime ?? null,
-            event.endTime ?? null,
-            !!event.allDay,
+            // An all-day event arrives with no times; the column needs one.
+            event.startTime || "00:00",
+            event.endTime || "23:59",
+            !!event.allDay || !event.startTime || !event.endTime,
             event.location ?? null,
             JSON.stringify({ sourceTitle: event.sourceTitle ?? null }),
           ],

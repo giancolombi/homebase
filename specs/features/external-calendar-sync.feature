@@ -108,6 +108,19 @@ Feature: External calendar sync (Google, Outlook, Apple)
     Then events 9 and 10 are deleted from `synced_calendar_events`
     And events 1-8 are upserted
 
+  Scenario: A synced event keeps the day and hour its owner sees
+    Given a Google, Outlook or Apple event at 7:00 PM in the owner's time zone
+    And the server's own clock is on UTC, where that moment is midnight on the next day
+    When the web app syncs the connection and sends the device's time zone
+    Then the event is stored on the owner's day at 19:00
+    And it is not stored at 00:00 on the next day
+
+  Scenario: A sync from an older copy of the app sends no time zone
+    When the sync request carries no time zone, or one the server does not know
+    Then a Google event keeps the clock time Google wrote, which is in the calendar's own zone
+    And an Outlook event is stored in UTC for both its day and its hour
+    And the sync does not fail
+
   Scenario: Disconnect a calendar
     When the user clicks the X next to a connected provider in Settings
     Then `DELETE /api/calendar/connections/:id` runs
@@ -140,6 +153,12 @@ Feature: External calendar sync (Google, Outlook, Apple)
     Then the server answers with zero events synced and no error
     And it does not try to read a token, because a phone calendar has none on the server
     And the connection stays connected with no sync error
+
+  Scenario: An all-day event from a phone calendar is kept
+    Given a phone pushes an all-day event, which has no start or end time
+    Then the server accepts it
+    And it is stored as an all-day event on its day
+    And the family's calendar shows it
 
   Scenario: Source-to-provider matching for pause
     Given EventKit returns events whose sourceTitle includes (case-insensitive):
