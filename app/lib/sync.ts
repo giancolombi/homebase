@@ -299,11 +299,17 @@ export const push = {
       calendar
         .updateEvent(familyId, id, {
           title: updates.title,
-          description: updates.description,
+          // Present but empty means it was cleared on purpose: send null,
+          // because JSON drops undefined and the server would keep the text.
+          description:
+            "description" in updates
+              ? (updates.description ?? null)
+              : undefined,
           date: updates.date,
           startTime: updates.startTime,
           endTime: updates.endTime,
           recurrence: updates.recurrence,
+          memberId: updates.memberId,
         })
         .catch((e) => notSaved(e, "event.update"));
     },

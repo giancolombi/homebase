@@ -7,7 +7,17 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,13 +29,17 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { generateId } from "@/lib/memberColors";
-import type { Recurrence } from "@/types/family";
+import type { CalendarEvent, Recurrence } from "@/types/family";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultDate?: string;
   defaultTime?: string;
+  /** When given, the dialog changes this event instead of adding one. */
+  event?: CalendarEvent;
+  /** Called after an edit (with the new event) or a delete (with null). */
+  onChanged?: (id: string, next: CalendarEvent | null) => void;
 }
 
 function plusOneHour(time: string): string {
@@ -40,27 +54,37 @@ export default function AddEventDialog({
   onOpenChange,
   defaultDate,
   defaultTime,
+  event,
+  onChanged,
 }: Props) {
-  const { members, addEvent } = useFamilyStore();
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const { members, addEvent, updateEvent, deleteEvent } = useFamilyStore();
+  const [title, setTitle] = useState(event?.title ?? "");
+  const [description, setDescription] = useState(event?.description ?? "");
   const [date, setDate] = useState(
-    defaultDate || new Date().toISOString().split("T")[0],
+    event?.date.slice(0, 10) ||
+      defaultDate ||
+      new Date().toISOString().split("T")[0],
   );
-  const [startTime, setStartTime] = useState(defaultTime || "09:00");
+  const [startTime, setStartTime] = useState(
+    event?.startTime || defaultTime || "09:00",
+  );
   const [endTime, setEndTime] = useState(
-    defaultTime ? plusOneHour(defaultTime) : "10:00",
+    event?.endTime || (defaultTime ? plusOneHour(defaultTime) : "10:00"),
   );
   // Derived fallback: members may load after mount, and the parent remounts
   // this dialog (via key) when the preselected slot changes.
-  const [selectedMemberId, setSelectedMemberId] = useState("");
+  const [selectedMemberId, setSelectedMemberId] = useState(
+    event?.memberId ?? "",
+  );
   const memberId = selectedMemberId || members[0]?.id || "";
-  const [recurrence, setRecurrence] = useState<Recurrence>("none");
+  const [recurrence, setRecurrence] = useState<Recurrence>(
+    event?.recurrence ?? "none",
+  );
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const handleSave = () => {
     if (!title.trim() || !memberId) return;
-    addEvent({
-      id: generateId(),
+    const fields = {
       title: title.trim(),
       description: description.trim() || undefined,
       date,
@@ -68,8 +92,22 @@ export default function AddEventDialog({
       endTime,
       memberId,
       recurrence,
-    });
+    };
+    if (event) {
+      updateEvent(event.id, fields);
+      onChanged?.(event.id, { ...event, ...fields });
+    } else {
+      addEvent({ id: generateId(), ...fields });
+    }
     resetAndClose();
+  };
+
+  const handleDelete = () => {
+    if (!event) return;
+    deleteEvent(event.id);
+    onChanged?.(event.id, null);
+    setConfirmDelete(false);
+    onOpenChange(false);
   };
 
   const resetAndClose = () => {
@@ -80,102 +118,137 @@ export default function AddEventDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm mx-auto">
-        <DialogHeader>
-          <DialogTitle>Add Event</DialogTitle>
-          <DialogDescription className="sr-only">
-            Add a new calendar event
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>Title</Label>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Event title"
-              autoFocus
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Description</Label>
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional"
-              rows={2}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-sm mx-auto">
+          <DialogHeader>
+            <DialogTitle>{event ? "Edit Event" : "Add Event"}</DialogTitle>
+            <DialogDescription className="sr-only">
+              {event
+                ? "Change or delete this calendar event"
+                : "Add a new calendar event"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>Date</Label>
+              <Label>Title</Label>
               <Input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Event title"
+                autoFocus
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Assign to</Label>
-              <Select value={memberId} onValueChange={setSelectedMemberId}>
+              <Label>Description</Label>
+              <Textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Optional"
+                rows={2}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Date</Label>
+                <Input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Assign to</Label>
+                <Select value={memberId} onValueChange={setSelectedMemberId}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {members.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Start</Label>
+                <Input
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>End</Label>
+                <Input
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Recurrence</Label>
+              <Select
+                value={recurrence}
+                onValueChange={(v) => setRecurrence(v as Recurrence)}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {members.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.name}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="daily">Daily</SelectItem>
+                  <SelectItem value="weekly">Weekly</SelectItem>
+                  <SelectItem value="monthly">Monthly</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Start</Label>
-              <Input
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>End</Label>
-              <Input
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Recurrence</Label>
-            <Select
-              value={recurrence}
-              onValueChange={(v) => setRecurrence(v as Recurrence)}
+            <Button
+              onClick={handleSave}
+              className="w-full"
+              disabled={!title.trim()}
             >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="daily">Daily</SelectItem>
-                <SelectItem value="weekly">Weekly</SelectItem>
-                <SelectItem value="monthly">Monthly</SelectItem>
-              </SelectContent>
-            </Select>
+              {event ? "Save Changes" : "Add Event"}
+            </Button>
+            {event && (
+              <Button
+                variant="ghost"
+                className="w-full text-destructive hover:text-destructive"
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete Event
+              </Button>
+            )}
           </div>
-          <Button
-            onClick={handleSave}
-            className="w-full"
-            disabled={!title.trim()}
-          >
-            Add Event
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+
+      {event && (
+        <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+          <AlertDialogContent className="max-w-sm">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this event?</AlertDialogTitle>
+              <AlertDialogDescription className="break-words">
+                {`"${event.title}" will be removed from the family calendar for everyone. This cannot be undone.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep Event</AlertDialogCancel>
+              <AlertDialogAction
+                className={buttonVariants({ variant: "destructive" })}
+                onClick={handleDelete}
+              >
+                Delete Event
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </>
   );
 }
