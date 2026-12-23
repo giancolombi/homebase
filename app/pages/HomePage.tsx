@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import { Plus, TriangleAlert } from "lucide-react";
 
 import { useFamilyStore } from "@/store/familyStore";
+import CapturePanel from "@/components/capture/CapturePanel";
 import PageHeader from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -397,6 +398,8 @@ export default function HomePage() {
         </div>
       )}
       <div className="max-w-4xl flex-1 space-y-6 overflow-y-auto p-4 md:p-6">
+        {!isDemo && <CapturePanel familyId={syncFamilyId} today={today} />}
+
         <section aria-labelledby="home-today" data-testid="home-today">
           <h2
             id="home-today"
