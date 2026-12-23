@@ -19,6 +19,7 @@ import planningRouter from "./planning.js";
 import workRouter from "./work.js";
 import areasRouter from "./areas.js";
 import capturesRouter from "./captures.js";
+import weeklySyncRouter from "./weeklySync.js";
 import { aasaHandler } from "./lib/aasa.js";
 
 const app = express();
@@ -83,6 +84,7 @@ app.use("/api/planning", planningRouter);
 app.use("/api/work", workRouter);
 app.use("/api/areas", areasRouter);
 app.use("/api/captures", capturesRouter);
+app.use("/api/weekly-sync", weeklySyncRouter);
 
 // Apple App Site Association — enables iOS Universal Links to open the
 // native Homebase app instead of Safari for /accept-invite, /reset-password,

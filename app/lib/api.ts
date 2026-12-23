@@ -1,5 +1,6 @@
 import type { Area, AreaDraft } from "@/types/area";
 import type { Capture, CaptureKind } from "@/types/capture";
+import type { WeeklySync } from "@/types/weeklySync";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
 // API client — replaces Supabase client
@@ -1019,6 +1020,25 @@ export const captures = {
     return request(`/api/captures/${id}/close`, {
       method: "POST",
       body: JSON.stringify({ familyId, outcome, became }),
+    });
+  },
+};
+
+export const weeklySync = {
+  list(familyId: string): Promise<{ syncs: WeeklySync[] }> {
+    return request<{ syncs: WeeklySync[] }>(
+      `/api/weekly-sync?${qs({ familyId })}`,
+    );
+  },
+  /** Mark a week's sync done, or change its notes. */
+  save(
+    familyId: string,
+    weekStart: string,
+    notes: string,
+  ): Promise<WeeklySync> {
+    return request<WeeklySync>(`/api/weekly-sync/${weekStart}`, {
+      method: "PUT",
+      body: JSON.stringify({ familyId, notes }),
     });
   },
 };

@@ -25,7 +25,12 @@ import {
   useWorkScheduleActions,
 } from "@/hooks/use-work-schedule";
 import { useToast } from "@/hooks/use-toast";
-import { isConfirmedFor, KIND_LABELS, WEEK } from "@/lib/workSchedule";
+import {
+  isConfirmedFor,
+  KIND_LABELS,
+  WEEK,
+  whenText,
+} from "@/lib/workSchedule";
 import type { FamilyMember } from "@/types/family";
 import type { WorkConfirmation, WorkException, WorkHours } from "@/types/work";
 
@@ -51,14 +56,6 @@ function draftFrom(hours: WorkHours[]): Record<number, DayDraft> {
     };
   }
   return draft;
-}
-
-/** "Tue, Jan 5 · 17:00–20:00", or both ends when it runs over several days. */
-function whenText(e: WorkException): string {
-  const day = (d: string) => format(parseISO(d), "EEE, MMM d");
-  return e.startDate === e.endDate
-    ? `${day(e.startDate)} · ${e.startTime}–${e.endTime}`
-    : `${day(e.startDate)} ${e.startTime} – ${day(e.endDate)} ${e.endTime}`;
 }
 
 function UsualWeek({

@@ -1,3 +1,5 @@
+import { format, parseISO } from "date-fns";
+
 import { isAllDay } from "@/lib/weekAhead";
 import type { CalendarEvent } from "@/types/family";
 import type {
@@ -63,6 +65,14 @@ export function exceptionsOn(
     });
   }
   return spans.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** "Tue, Jan 5 · 17:00–20:00", or both ends when it runs over several days. */
+export function whenText(e: WorkException): string {
+  const day = (d: string) => format(parseISO(d), "EEE, MMM d");
+  return e.startDate === e.endDate
+    ? `${day(e.startDate)} · ${e.startTime}–${e.endTime}`
+    : `${day(e.startDate)} ${e.startTime} – ${day(e.endDate)} ${e.endTime}`;
 }
 
 /** "Late 17:00–20:00", "Travel all day", "On call from 18:00". */
