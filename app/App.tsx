@@ -18,6 +18,7 @@ import AppLayout from "@/components/layout/AppLayout";
 import HomePage from "@/pages/HomePage";
 import AreasPage from "@/pages/AreasPage";
 import GoalsPage from "@/pages/GoalsPage";
+import MoneyDatePage from "@/pages/MoneyDatePage";
 import ReviewPage from "@/pages/ReviewPage";
 import SyncPage from "@/pages/SyncPage";
 import WorkPage from "@/pages/WorkPage";
@@ -152,6 +153,14 @@ function AppRoutes() {
           element={
             <AppLayout>
               <GoalsPage />
+            </AppLayout>
+          }
+        />
+        <Route
+          path="/money-date"
+          element={
+            <AppLayout>
+              <MoneyDatePage />
             </AppLayout>
           }
         />

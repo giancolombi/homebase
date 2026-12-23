@@ -13,6 +13,7 @@ import type {
   Quarter,
   QuarterlyReview,
 } from "@/types/goal";
+import type { MoneyDate, MoneyNumbers } from "@/types/moneyDate";
 import type { WeeklySync } from "@/types/weeklySync";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
@@ -1125,5 +1126,25 @@ export const goals = {
       `/api/goals/reviews/${quarter.year}/${quarter.quarter}`,
       { method: "PUT", body: JSON.stringify({ familyId, notes }) },
     );
+  },
+};
+
+export const moneyDates = {
+  list(familyId: string): Promise<{ dates: MoneyDate[] }> {
+    return request<{ dates: MoneyDate[] }>(
+      `/api/money-dates?${qs({ familyId })}`,
+    );
+  },
+  /** Mark a month's money date done, or change its notes. */
+  save(
+    familyId: string,
+    month: string,
+    notes: string,
+    numbers: MoneyNumbers,
+  ): Promise<MoneyDate> {
+    return request<MoneyDate>(`/api/money-dates/${month}`, {
+      method: "PUT",
+      body: JSON.stringify({ familyId, notes, numbers }),
+    });
   },
 };

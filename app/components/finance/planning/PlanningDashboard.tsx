@@ -1,26 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Info, MessageCircleWarning, X } from "lucide-react";
 
 import { Accordion } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { toast } from "@/hooks/use-toast";
+import { usePlanInput } from "@/hooks/use-plan-input";
 import { money, percent, signedMoney } from "@/lib/labels";
 import { VIEW_MODES, defaultMode } from "@/lib/planning/dates";
 import type { ViewMode } from "@/lib/planning/dates";
 import { buildDashboard, flagKey } from "@/lib/planning/model";
-import type { DashboardInput } from "@/lib/planning/model";
-import { useFamilyStore } from "@/store/familyStore";
 import { itemsOfKind, usePlanningStore } from "@/store/planningStore";
-import type {
-  AccountMeta,
-  BudgetLine,
-  Goal,
-  PlanSettings,
-  PlannedCost,
-  ProtectionItem,
-} from "@/types/planning";
+import type { PlanSettings } from "@/types/planning";
 
 import BusinessSection from "./BusinessSection";
 import CashFlowSection from "./CashFlowSection";
@@ -36,51 +28,13 @@ import UpcomingSection from "./UpcomingSection";
 
 /** The family money dashboard: one view selector over eight sections. */
 export default function PlanningDashboard() {
-  const familyId = useFamilyStore((s) => s.familyId);
-  const bankAccounts = useFamilyStore((s) => s.bankAccounts);
-  const transactions = useFamilyStore((s) => s.transactions);
-  const members = useFamilyStore((s) => s.members);
   const items = usePlanningStore((s) => s.items);
-  const load = usePlanningStore((s) => s.load);
   const add = usePlanningStore((s) => s.add);
   const update = usePlanningStore((s) => s.update);
 
-  // Everything is worked out from today's date; nothing is hard-coded.
-  const today = useMemo(() => new Date(), []);
-  const [mode, setMode] = useState<ViewMode>(() => defaultMode(today));
-
-  useEffect(() => {
-    load(familyId).catch((err: Error) =>
-      toast({
-        title: "Couldn't load your saved plan",
-        description: err.message,
-        variant: "destructive",
-      }),
-    );
-  }, [familyId, load]);
-
-  const input = useMemo<Omit<DashboardInput, "mode">>(
-    () => ({
-      bankAccounts,
-      transactions,
-      members,
-      metas: itemsOfKind<AccountMeta>(items, "account_meta").map((i) => i.data),
-      budgets: itemsOfKind<BudgetLine>(items, "budget").map((i) => i.data),
-      goals: itemsOfKind<Goal>(items, "goal").map((i) => ({
-        id: i.id,
-        data: i.data,
-      })),
-      plannedCosts: itemsOfKind<PlannedCost>(items, "planned_cost").map(
-        (i) => ({ id: i.id, data: i.data }),
-      ),
-      protection: itemsOfKind<ProtectionItem>(items, "protection").map(
-        (i) => i.data,
-      ),
-      settings: itemsOfKind<PlanSettings>(items, "setting")[0]?.data ?? {},
-      today,
-    }),
-    [bankAccounts, transactions, members, items, today],
-  );
+  // Accounts, transactions and the saved plan; shared with the money date.
+  const input = usePlanInput();
+  const [mode, setMode] = useState<ViewMode>(() => defaultMode(input.today));
 
   const d = useMemo(() => buildDashboard({ ...input, mode }), [input, mode]);
 
@@ -119,6 +73,21 @@ export default function PlanningDashboard() {
 
   return (
     <div className="space-y-4 md:space-y-6">
+      <Link
+        to="/money-date"
+        data-testid="finance-money-date"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-foreground">
+            Money date
+          </span>
+          <span className="block break-words text-xs text-muted-foreground">
+            About 45 minutes, once a month, with a fixed agenda
+          </span>
+        </span>
+        <span className="shrink-0 text-xs font-medium text-primary">Open</span>
+      </Link>
       <div className="space-y-2">
         <ToggleGroup
           type="single"
