@@ -36,10 +36,10 @@ test.describe("Onboarding wizard", () => {
     ).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Get Started" }).click();
 
-    // Lands on /calendar with the day-view UI.
-    await expect(page).toHaveURL(/\/calendar/);
+    // Lands on Home, the first screen.
+    await expect(page).toHaveURL(/\/home/);
     await expect(
-      page.getByRole("button", { name: "Day", exact: true }),
+      page.getByRole("heading", { level: 1, name: "Home" }),
     ).toBeVisible();
   });
 

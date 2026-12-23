@@ -88,7 +88,16 @@ export async function signUpAndOnboard(
     page.getByRole("heading", { name: "Connect Your Calendars" }),
   ).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Get Started" }).click();
-  await expect(page).toHaveURL(/\/calendar/, { timeout: 10_000 });
+  // Setup ends on Home. Most tests start from the calendar, so open it from
+  // the menu, as a person would.
+  await expect(page).toHaveURL(/\/home/, { timeout: 10_000 });
+  await page.getByRole("link", { name: "Calendar", exact: true }).click();
+  await expect(page).toHaveURL(/\/calendar/);
+  // The address changes a moment before the screen does: wait for the
+  // calendar itself, so the next step never reads Home by mistake.
+  await expect(
+    page.getByRole("button", { name: "Day", exact: true }),
+  ).toBeVisible();
   return email;
 }
 

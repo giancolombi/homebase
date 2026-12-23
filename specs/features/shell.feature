@@ -1,17 +1,17 @@
 Feature: App shell — the frame around every page
   The menu, each page's header and the way to Settings look and behave
-  the same on Calendar, Tasks, Meals, Finance and Settings.
+  the same on Home, Calendar, Tasks, Meals, Finance and Settings.
 
   Background:
     Given the user is signed in
 
   Scenario: Header lines meet on a wide screen
     Given a wide screen that shows the side menu
-    When the user opens Calendar, Tasks, Meals, Finance or Settings
+    When the user opens Home, Calendar, Tasks, Meals, Finance or Settings
     Then the line under the menu's header meets the line under the page's header
 
   Scenario: Every page has one title, named as in the menu
-    When the user opens Tasks, Meals, Finance or Settings
+    When the user opens Home, Tasks, Meals, Finance or Settings
     Then the page shows one title
     And the title is the same word as the menu entry
     And on Calendar the one title is the date shown

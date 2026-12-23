@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
+  Home,
   Calendar,
   CheckSquare,
   UtensilsCrossed,
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 import type { FamilyMember } from "@/types/family";
 
 const tabs = [
+  { path: "/home", label: "Home", icon: Home },
   { path: "/calendar", label: "Calendar", icon: Calendar },
   { path: "/tasks", label: "Tasks", icon: CheckSquare },
   { path: "/meals", label: "Meals", icon: UtensilsCrossed },
@@ -166,7 +168,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                   key={tab.path}
                   to={tab.path}
                   className={cn(
-                    "flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl transition-all min-w-[56px]",
+                    "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-1.5 rounded-xl transition-all",
                     isActive
                       ? "text-primary bg-primary/8"
                       : "text-muted-foreground hover:text-foreground",
