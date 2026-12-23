@@ -12,8 +12,8 @@ Feature: Weekly sync
     When I open Home
     Then I see "Weekly sync" with "Not done yet this week" and "Start"
     When I open it
-    Then I see seven numbered steps: work, the next 7 days, anything to add,
-      tasks, dinners, who owns what, and wrap up
+    Then I see eight numbered steps: looking back, work, the next 7 days,
+      anything to add, tasks, dinners, who owns what, and wrap up
     And with nothing entered yet, each step says so in plain words
 
   Scenario: Confirm the next two weeks during the sync
@@ -26,24 +26,24 @@ Feature: Weekly sync
     Given I have a "Late" work change tomorrow from 17:00 to 20:00
     And I travel later in the week, and I own "Bills" with no cover
     When I open the weekly sync
-    Then step 1 lists both work changes under my name
-    When I add "Swim class tomorrow 6pm" in step 3 and say yes to it
-    Then step 2 counts 1 event and lists "Swim class" as clashing with my work
-    And step 2 lists "Bills" on each travel day with "No one covers this"
+    Then step 2 lists both work changes under my name
+    When I add "Swim class tomorrow 6pm" in step 4 and say yes to it
+    Then step 3 counts 1 event and lists "Swim class" as clashing with my work
+    And step 3 lists "Bills" on each travel day with "No one covers this"
 
   Scenario: Late tasks and tasks with no one are listed
     Given a task was due yesterday
     And another task has no one assigned
     When I open the weekly sync
-    Then step 4 lists the first under "Late" with the day it was due
+    Then step 5 lists the first under "Late" with the day it was due
     And the second under "No one yet"
 
   Scenario: Dinners and areas show what is missing
     Given no dinners are planned
     And the area "Laundry" has no owner, no written standard and no cover
     When I open the weekly sync
-    Then step 5 says dinner is planned for 0 of the next 7 days
-    And step 6 names "Laundry" under no owner, no written standard and no cover
+    Then step 6 says dinner is planned for 0 of the next 7 days
+    And step 7 names "Laundry" under no owner, no written standard and no cover
 
   Scenario: Mark the sync done, with a note for next time
     When I write "Book the plumber" in the notes and press "Mark this week's sync done"
