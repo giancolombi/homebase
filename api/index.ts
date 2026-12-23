@@ -20,6 +20,7 @@ import workRouter from "./work.js";
 import areasRouter from "./areas.js";
 import capturesRouter from "./captures.js";
 import contributionsRouter from "./contributions.js";
+import goalsRouter from "./goals.js";
 import weeklySyncRouter from "./weeklySync.js";
 import { aasaHandler } from "./lib/aasa.js";
 
@@ -86,6 +87,7 @@ app.use("/api/work", workRouter);
 app.use("/api/areas", areasRouter);
 app.use("/api/captures", capturesRouter);
 app.use("/api/contributions", contributionsRouter);
+app.use("/api/goals", goalsRouter);
 app.use("/api/weekly-sync", weeklySyncRouter);
 
 // Apple App Site Association — enables iOS Universal Links to open the

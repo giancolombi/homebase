@@ -6,6 +6,13 @@ import type {
   TrialAction,
   WhoDidWhat,
 } from "@/types/contribution";
+import type {
+  Goal,
+  GoalDraft,
+  GoalsForYear,
+  Quarter,
+  QuarterlyReview,
+} from "@/types/goal";
 import type { WeeklySync } from "@/types/weeklySync";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
@@ -1081,5 +1088,42 @@ export const contributions = {
       method: "POST",
       body: JSON.stringify({ familyId, action, day }),
     });
+  },
+};
+
+export const goals = {
+  /** A year's goals, and the reviews of that year and the one before. */
+  list(familyId: string, year: number): Promise<GoalsForYear> {
+    return request<GoalsForYear>(
+      `/api/goals?${qs({ familyId, year: String(year) })}`,
+    );
+  },
+  add(familyId: string, goal: GoalDraft): Promise<Goal> {
+    return request<Goal>(`/api/goals`, {
+      method: "POST",
+      body: JSON.stringify({ ...goal, familyId }),
+    });
+  },
+  update(familyId: string, id: string, goal: GoalDraft): Promise<Goal> {
+    return request<Goal>(`/api/goals/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ ...goal, familyId }),
+    });
+  },
+  remove(familyId: string, id: string): Promise<void> {
+    return request(`/api/goals/${id}?${qs({ familyId })}`, {
+      method: "DELETE",
+    });
+  },
+  /** Mark a quarter's review done, or change its notes. */
+  saveReview(
+    familyId: string,
+    quarter: Quarter,
+    notes: string,
+  ): Promise<QuarterlyReview> {
+    return request<QuarterlyReview>(
+      `/api/goals/reviews/${quarter.year}/${quarter.quarter}`,
+      { method: "PUT", body: JSON.stringify({ familyId, notes }) },
+    );
   },
 };
