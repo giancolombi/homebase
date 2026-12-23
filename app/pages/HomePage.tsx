@@ -10,8 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import WorkExceptionDialog from "@/components/work/WorkExceptionDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAreas } from "@/hooks/use-areas";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
 import { useWorkSchedule } from "@/hooks/use-work-schedule";
+import { byOwner, coverOn, describeCover } from "@/lib/areas";
+import type { CoverLine } from "@/lib/areas";
 import { MEMBER_COLORS } from "@/lib/memberColors";
 import { cn } from "@/lib/utils";
 import {
@@ -191,6 +194,21 @@ function WorkChangeRow({ span, family }: { span: DaySpan; family: Family }) {
   );
 }
 
+/** Who looks after a traveller's areas that day, or that no one does. */
+function CoverRow({ line, family }: { line: CoverLine; family: Family }) {
+  const nameOf = (id: string) =>
+    family.members
+      .find((m) => m.id === id)
+      ?.name.trim()
+      .split(/\s+/)[0] ?? "Someone";
+  const { title, detail, warning } = describeCover(
+    line,
+    nameOf,
+    family.currentUserId,
+  );
+  return <Row lead="Cover" title={title} detail={detail} warning={warning} />;
+}
+
 function MealRow({ meal }: { meal: PlannedMeal }) {
   return <Row lead={MEAL_LABELS[meal.mealType]} title={meal.title} />;
 }
@@ -335,6 +353,21 @@ export default function HomePage() {
       )
     : [];
 
+  // Who owns what, and who steps in while an owner travels for work.
+  const { data: areas } = useAreas(syncFamilyId);
+  const ownerGroups = byOwner(
+    areas ?? [],
+    // The reader first.
+    [...adults]
+      .sort(
+        (a, b) =>
+          Number(b.id === currentUserId) - Number(a.id === currentUserId),
+      )
+      .map((m) => m.id),
+  );
+  const coverKey = (line: CoverLine) =>
+    `cover-${line.ownerId}-${line.coverId ?? "nobody"}`;
+
   const toggleTask = (task: Task) => {
     const finishing = task.status !== "done";
     if (finishing) setFinishedHere((ids) => new Set(ids).add(task.id));
@@ -395,9 +428,18 @@ export default function HomePage() {
                   </Link>
                 }
               >
-                {workToday.map((line) => (
-                  <WorkRow key={line.memberId} line={line} family={family} />
-                ))}
+                {[
+                  ...workToday.map((line) => (
+                    <WorkRow key={line.memberId} line={line} family={family} />
+                  )),
+                  ...coverOn(today, areas ?? [], exceptions).map((line) => (
+                    <CoverRow
+                      key={coverKey(line)}
+                      line={line}
+                      family={family}
+                    />
+                  )),
+                ]}
               </Group>
             )}
             <Group heading="Meals" empty="No meals planned today.">
@@ -480,6 +522,15 @@ export default function HomePage() {
                           family={family}
                         />
                       ))}
+                      {coverOn(plan.day, areas ?? [], exceptions).map(
+                        (line) => (
+                          <CoverRow
+                            key={coverKey(line)}
+                            line={line}
+                            family={family}
+                          />
+                        ),
+                      )}
                       {plan.meals.map((m) => (
                         <MealRow key={`${m.mealType}-${m.title}`} meal={m} />
                       ))}
@@ -498,6 +549,54 @@ export default function HomePage() {
             })}
           </div>
         </section>
+
+        {!isDemo && areas && (
+          <section aria-labelledby="home-areas" data-testid="home-areas">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2
+                id="home-areas"
+                className="text-base font-semibold text-foreground"
+              >
+                Who owns what
+              </h2>
+              <Link
+                to="/areas"
+                className="-my-2 flex min-h-11 shrink-0 items-center text-xs font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {areas.length > 0 ? "Edit areas" : "Set up areas"}
+              </Link>
+            </div>
+            <div className="rounded-lg border border-border bg-card px-4 py-3">
+              {areas.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No areas yet. Decide who owns what, and what good enough looks
+                  like.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {ownerGroups.map((group) => {
+                    const owner = members.find((m) => m.id === group.ownerId);
+                    return (
+                      <li key={group.ownerId ?? "nobody"} className="py-2">
+                        <span className="block text-xs font-semibold text-muted-foreground">
+                          {!owner
+                            ? "No one yet"
+                            : owner.id === currentUserId
+                              ? "You"
+                              : owner.name.trim().split(/\s+/)[0]}
+                        </span>
+                        <span className="block break-words text-sm text-foreground">
+                          {group.areas.map((a) => a.name).join(", ") ||
+                            "Nothing yet"}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </section>
+        )}
       </div>
 
       <WorkExceptionDialog
