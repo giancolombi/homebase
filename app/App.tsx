@@ -17,6 +17,7 @@ import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
 import AppLayout from "@/components/layout/AppLayout";
 import HomePage from "@/pages/HomePage";
 import AreasPage from "@/pages/AreasPage";
+import SyncPage from "@/pages/SyncPage";
 import WorkPage from "@/pages/WorkPage";
 import CalendarPage from "@/pages/CalendarPage";
 import TasksPage from "@/pages/TasksPage";
@@ -133,6 +134,14 @@ function AppRoutes() {
           element={
             <AppLayout>
               <AreasPage />
+            </AppLayout>
+          }
+        />
+        <Route
+          path="/sync"
+          element={
+            <AppLayout>
+              <SyncPage />
             </AppLayout>
           }
         />

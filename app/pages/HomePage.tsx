@@ -13,9 +13,11 @@ import WorkExceptionDialog from "@/components/work/WorkExceptionDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAreas } from "@/hooks/use-areas";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
+import { useWeeklySyncs } from "@/hooks/use-weekly-sync";
 import { useWorkSchedule } from "@/hooks/use-work-schedule";
 import { byOwner, coverOn, describeCover } from "@/lib/areas";
 import type { CoverLine } from "@/lib/areas";
+import { thisAndLast } from "@/lib/weeklySync";
 import { MEMBER_COLORS } from "@/lib/memberColors";
 import { cn } from "@/lib/utils";
 import {
@@ -356,6 +358,8 @@ export default function HomePage() {
 
   // Who owns what, and who steps in while an owner travels for work.
   const { data: areas } = useAreas(syncFamilyId);
+  const { data: weeklySyncs } = useWeeklySyncs(syncFamilyId);
+  const syncThisWeek = thisAndLast(weeklySyncs ?? [], today).thisWeek;
   const ownerGroups = byOwner(
     areas ?? [],
     // The reader first.
@@ -399,6 +403,30 @@ export default function HomePage() {
       )}
       <div className="max-w-4xl flex-1 space-y-6 overflow-y-auto p-4 md:p-6">
         {!isDemo && <CapturePanel familyId={syncFamilyId} today={today} />}
+
+        {!isDemo && (
+          <Link
+            to="/sync"
+            data-testid="home-sync"
+            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-foreground">
+                Weekly sync
+              </span>
+              <span className="block break-words text-xs text-muted-foreground">
+                {!weeklySyncs
+                  ? "About 15 minutes"
+                  : syncThisWeek
+                    ? "Done this week"
+                    : "Not done yet this week"}
+              </span>
+            </span>
+            <span className="shrink-0 text-xs font-medium text-primary">
+              {syncThisWeek ? "Open" : "Start"}
+            </span>
+          </Link>
+        )}
 
         <section aria-labelledby="home-today" data-testid="home-today">
           <h2
