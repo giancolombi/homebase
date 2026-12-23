@@ -1,5 +1,11 @@
 import type { Area, AreaDraft } from "@/types/area";
 import type { Capture, CaptureKind } from "@/types/capture";
+import type {
+  Contribution,
+  ContributionTrial,
+  TrialAction,
+  WhoDidWhat,
+} from "@/types/contribution";
 import type { WeeklySync } from "@/types/weeklySync";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
@@ -1039,6 +1045,41 @@ export const weeklySync = {
     return request<WeeklySync>(`/api/weekly-sync/${weekStart}`, {
       method: "PUT",
       body: JSON.stringify({ familyId, notes }),
+    });
+  },
+};
+
+export const contributions = {
+  /** The family's trial, and what was logged from a day on. */
+  list(familyId: string, from: string): Promise<WhoDidWhat> {
+    return request<WhoDidWhat>(`/api/contributions?${qs({ familyId, from })}`);
+  },
+  /** Log something the signed-in adult did that day. */
+  add(
+    familyId: string,
+    day: string,
+    label: string,
+    areaId: string | null,
+  ): Promise<Contribution> {
+    return request<Contribution>(`/api/contributions`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, day, label, areaId }),
+    });
+  },
+  remove(familyId: string, id: string): Promise<void> {
+    return request(`/api/contributions/${id}?${qs({ familyId })}`, {
+      method: "DELETE",
+    });
+  },
+  /** Start a trial, keep logging after it, or stop. */
+  trial(
+    familyId: string,
+    action: TrialAction,
+    day: string,
+  ): Promise<ContributionTrial> {
+    return request<ContributionTrial>(`/api/contributions/trial`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, action, day }),
     });
   },
 };

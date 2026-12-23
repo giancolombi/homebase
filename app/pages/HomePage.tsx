@@ -6,6 +6,7 @@ import { Plus, TriangleAlert } from "lucide-react";
 
 import { useFamilyStore } from "@/store/familyStore";
 import CapturePanel from "@/components/capture/CapturePanel";
+import TodayLog from "@/components/contributions/TodayLog";
 import PageHeader from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -501,6 +502,8 @@ export default function HomePage() {
             </Group>
           </div>
         </section>
+
+        {!isDemo && <TodayLog familyId={syncFamilyId} today={today} />}
 
         <section aria-labelledby="home-week" data-testid="home-week">
           <h2

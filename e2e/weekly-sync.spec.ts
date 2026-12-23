@@ -122,17 +122,17 @@ const markWeek = (page: Page, me: Me, week: string, notes: string) =>
     data: { familyId: me.familyId, notes },
   });
 
-/** In step 3: type a line, save it, and say yes to it. */
+/** In step 4: type a line, save it, and say yes to it. */
 async function captureAndApprove(page: Page, text: string, button: string) {
-  const box = step(page, 3).getByLabel("Capture anything");
+  const box = step(page, 4).getByLabel("Capture anything");
   await box.fill(text);
   await Promise.all([saved(page, "/api/captures", "POST"), box.press("Enter")]);
   await expect(box).toHaveValue("");
   await Promise.all([
     saved(page, "/close", "POST"),
-    step(page, 3).getByRole("button", { name: button }).click(),
+    step(page, 4).getByRole("button", { name: button }).click(),
   ]);
-  await expect(step(page, 3).getByRole("listitem")).toHaveCount(0);
+  await expect(step(page, 4).getByRole("listitem")).toHaveCount(0);
 }
 
 /** The most any part of the page sticks out sideways, in pixels. */
@@ -163,13 +163,14 @@ test.describe("Weekly sync", () => {
     );
 
     const titles = [
-      "1. Work: the next two weeks",
-      "2. The next 7 days",
-      "3. Anything to add",
-      "4. Tasks",
-      "5. Dinners",
-      "6. Who owns what",
-      "7. Wrap up",
+      "1. Looking back: who did what",
+      "2. Work: the next two weeks",
+      "3. The next 7 days",
+      "4. Anything to add",
+      "5. Tasks",
+      "6. Dinners",
+      "7. Who owns what",
+      "8. Wrap up",
     ];
     for (const [i, title] of titles.entries()) {
       await expect(
@@ -177,28 +178,28 @@ test.describe("Weekly sync", () => {
       ).toBeVisible();
     }
 
-    const mine = step(page, 1).getByRole("group", { name: "Your work" });
+    const mine = step(page, 2).getByRole("group", { name: "Your work" });
     await expect(mine).toContainText("No changes in the next two weeks.");
     await expect(
       mine.getByRole("button", { name: "Confirm my next two weeks" }),
     ).toBeVisible();
-    await expect(step(page, 2)).toContainText(
+    await expect(step(page, 3)).toContainText(
       "Nothing on the calendar. No clashes and no gaps in cover.",
     );
-    await expect(step(page, 3).getByLabel("Capture anything")).toBeVisible();
-    await expect(step(page, 4)).toContainText(
+    await expect(step(page, 4).getByLabel("Capture anything")).toBeVisible();
+    await expect(step(page, 5)).toContainText(
       "Nothing is late, and every task has someone.",
     );
-    await expect(step(page, 5)).toContainText(
+    await expect(step(page, 6)).toContainText(
       "Dinner is planned for 0 of the next 7 days.",
     );
-    await expect(step(page, 5)).toContainText("Not yet:");
-    await expect(step(page, 6)).toContainText("No areas yet.");
+    await expect(step(page, 6)).toContainText("Not yet:");
+    await expect(step(page, 7)).toContainText("No areas yet.");
     await expect(
-      step(page, 6).getByRole("link", { name: "Set up areas" }),
+      step(page, 7).getByRole("link", { name: "Set up areas" }),
     ).toBeVisible();
     await expect(
-      step(page, 7).getByRole("button", { name: "Mark this week's sync done" }),
+      step(page, 8).getByRole("button", { name: "Mark this week's sync done" }),
     ).toBeVisible();
 
     // Back goes to Home.
@@ -211,7 +212,7 @@ test.describe("Weekly sync", () => {
   }) => {
     await signUpAndOnboard(page);
     await openSync(page);
-    const mine = step(page, 1).getByRole("group", { name: "Your work" });
+    const mine = step(page, 2).getByRole("group", { name: "Your work" });
 
     const [confirmed] = await Promise.all([
       saved(page, "/api/work/confirm", "POST"),
@@ -225,7 +226,7 @@ test.describe("Weekly sync", () => {
     ).toHaveCount(0);
 
     // The work hours page agrees.
-    await step(page, 1).getByRole("link", { name: "Edit work hours" }).click();
+    await step(page, 2).getByRole("link", { name: "Edit work hours" }).click();
     await expect(page.getByText(`${through}.`)).toBeVisible();
   });
 
@@ -245,7 +246,7 @@ test.describe("Weekly sync", () => {
     await addArea(page, me, "Bills", me.memberId);
     await openSync(page);
 
-    const mine = step(page, 1).getByRole("group", { name: "Your work" });
+    const mine = step(page, 2).getByRole("group", { name: "Your work" });
     await expect(mine).toContainText(
       `Late · ${shortDay(day(1))} · 17:00–20:00`,
     );
@@ -253,18 +254,18 @@ test.describe("Weekly sync", () => {
       `Travel · ${shortDay(day(3))} 06:00 – ${shortDay(day(4))} 19:00`,
     );
 
-    await expect(step(page, 2)).toContainText("Nothing on the calendar.");
+    await expect(step(page, 3)).toContainText("Nothing on the calendar.");
     await captureAndApprove(page, "Swim class tomorrow 6pm", "Add to calendar");
 
-    await expect(step(page, 2)).toContainText("1 event on the calendar.");
-    const clash = step(page, 2)
+    await expect(step(page, 3)).toContainText("1 event on the calendar.");
+    const clash = step(page, 3)
       .getByRole("listitem")
       .filter({ hasText: "Swim class" });
     await expect(clash).toContainText(shortDay(day(1)));
     await expect(clash).toContainText(
       "Clashes with your work: Late 17:00–20:00",
     );
-    const gaps = step(page, 2)
+    const gaps = step(page, 3)
       .getByRole("listitem")
       .filter({ hasText: "Bills" });
     await expect(gaps).toHaveCount(2);
@@ -292,22 +293,22 @@ test.describe("Weekly sync", () => {
     // And one with no one, added from the sync itself.
     await captureAndApprove(page, "Call the plumber", "Add to tasks");
 
-    const late = step(page, 4).getByRole("listitem").filter({
+    const late = step(page, 5).getByRole("listitem").filter({
       hasText: "Renew the car insurance",
     });
     // A late task with no one is listed once, under late.
-    await expect(step(page, 4)).toContainText("Late (1)");
+    await expect(step(page, 5)).toContainText("Late (1)");
     await expect(late).toContainText(
       `Was due ${shortDay(day(-1))} · No one yet`,
     );
-    await expect(step(page, 4)).toContainText("No one yet (1)");
+    await expect(step(page, 5)).toContainText("No one yet (1)");
     await expect(
-      step(page, 4)
+      step(page, 5)
         .getByRole("listitem")
         .filter({ hasText: "Call the plumber" }),
     ).toContainText("No date");
     await expect(
-      step(page, 4).getByRole("link", { name: "Open tasks" }),
+      step(page, 5).getByRole("link", { name: "Open tasks" }),
     ).toBeVisible();
   });
 
@@ -317,17 +318,17 @@ test.describe("Weekly sync", () => {
     await addArea(page, me, "Laundry", null);
     await openSync(page);
 
-    await expect(step(page, 5)).toContainText(
+    await expect(step(page, 6)).toContainText(
       "Dinner is planned for 0 of the next 7 days.",
     );
     await expect(
-      step(page, 5).getByRole("link", { name: "Plan meals" }),
+      step(page, 6).getByRole("link", { name: "Plan meals" }),
     ).toBeVisible();
 
-    await expect(step(page, 6)).toContainText("No owner: Laundry");
-    await expect(step(page, 6)).toContainText("No written standard: Laundry");
-    await expect(step(page, 6)).toContainText("No cover: Laundry");
-    await step(page, 6).getByRole("link", { name: "Edit areas" }).click();
+    await expect(step(page, 7)).toContainText("No owner: Laundry");
+    await expect(step(page, 7)).toContainText("No written standard: Laundry");
+    await expect(step(page, 7)).toContainText("No cover: Laundry");
+    await step(page, 7).getByRole("link", { name: "Edit areas" }).click();
     await expect(
       page.getByRole("heading", { name: "Who owns what" }),
     ).toBeVisible();
@@ -523,7 +524,7 @@ test.describe("Weekly sync", () => {
       await expect(page.getByTestId("sync-status")).toContainText(
         "From last time",
       );
-      await expect(step(page, 2).getByRole("listitem").first()).toBeVisible();
+      await expect(step(page, 3).getByRole("listitem").first()).toBeVisible();
       // A wide font stands in for machines whose fonts run wider than ours.
       await page.addStyleTag({
         content: "*{font-family:Verdana,sans-serif !important}",

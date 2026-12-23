@@ -6,6 +6,7 @@ import { ArrowLeft, Check, TriangleAlert } from "lucide-react";
 
 import { useFamilyStore } from "@/store/familyStore";
 import CapturePanel from "@/components/capture/CapturePanel";
+import WhoDidWhat from "@/components/contributions/WhoDidWhat";
 import PageHeader from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -268,8 +269,20 @@ export default function SyncPage() {
                 )}
               </div>
 
+              <Step number={1} title="Looking back: who did what">
+                <div className={CARD_CLASS}>
+                  <WhoDidWhat
+                    familyId={syncFamilyId}
+                    today={today}
+                    adultIds={adults.map((m) => m.id)}
+                    readerId={currentUserId}
+                    nameOf={firstName}
+                  />
+                </div>
+              </Step>
+
               <Step
-                number={1}
+                number={2}
                 title="Work: the next two weeks"
                 link={{ to: "/work", label: "Edit work hours" }}
               >
@@ -357,7 +370,7 @@ export default function SyncPage() {
               </Step>
 
               <Step
-                number={2}
+                number={3}
                 title="The next 7 days"
                 link={{ to: "/calendar", label: "Open the calendar" }}
               >
@@ -399,12 +412,12 @@ export default function SyncPage() {
                 </div>
               </Step>
 
-              <Step number={3} title="Anything to add">
+              <Step number={4} title="Anything to add">
                 <CapturePanel familyId={syncFamilyId} today={today} />
               </Step>
 
               <Step
-                number={4}
+                number={5}
                 title="Tasks"
                 link={{ to: "/tasks", label: "Open tasks" }}
               >
@@ -438,7 +451,7 @@ export default function SyncPage() {
               </Step>
 
               <Step
-                number={5}
+                number={6}
                 title="Dinners"
                 link={{ to: "/meals", label: "Plan meals" }}
               >
@@ -460,7 +473,7 @@ export default function SyncPage() {
               </Step>
 
               <Step
-                number={6}
+                number={7}
                 title="Who owns what"
                 link={{
                   to: "/areas",
@@ -499,7 +512,7 @@ export default function SyncPage() {
                 </div>
               </Step>
 
-              <Step number={7} title="Wrap up">
+              <Step number={8} title="Wrap up">
                 <div className={`${CARD_CLASS} space-y-3`}>
                   <div className="space-y-1.5">
                     <Label htmlFor="sync-notes">
