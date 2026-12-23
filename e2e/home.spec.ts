@@ -12,6 +12,8 @@ function day(offset = 0): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+const WIDE_FONT = "*{font-family:Verdana,sans-serif !important}";
+
 const openFromMenu = (page: Page, name: string) =>
   page.getByRole("link", { name, exact: true }).click();
 
@@ -211,6 +213,8 @@ test.describe("Home", () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/home");
       await expect(page.getByTestId("home-today")).toContainText("red book");
+      // A wide font stands in for machines whose fonts run wider than ours.
+      await page.addStyleTag({ content: WIDE_FONT });
 
       const sideways = await page.evaluate(() => {
         const wide = (el: Element) => el.scrollWidth - el.clientWidth;

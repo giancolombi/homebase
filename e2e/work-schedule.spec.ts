@@ -413,6 +413,10 @@ test.describe("Work schedule", () => {
       endTime: "19:00",
     });
 
+    // A wide font stands in for machines whose fonts run wider than ours.
+    await page.addStyleTag({
+      content: "*{font-family:Verdana,sans-serif !important}",
+    });
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(mine.getByLabel("Saturday end")).toBeVisible();

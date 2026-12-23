@@ -166,14 +166,14 @@ function UsualWeek({
                     onChange={(e) =>
                       set(weekday, { startTime: e.target.value })
                     }
-                    className="min-w-0 px-2"
+                    className="min-w-0 px-1 min-[360px]:px-2"
                   />
                   <Input
                     type="time"
                     aria-label={`${dayName} end`}
                     value={day.endTime}
                     onChange={(e) => set(weekday, { endTime: e.target.value })}
-                    className="min-w-0 px-2"
+                    className="min-w-0 px-1 min-[360px]:px-2"
                   />
                 </span>
               ) : (

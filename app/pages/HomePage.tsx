@@ -348,11 +348,12 @@ export default function HomePage() {
           <Button
             variant="outline"
             size="sm"
-            className="min-h-11"
+            className="min-h-11 min-w-11"
+            aria-label="Work change"
             onClick={() => setAddingWorkChange(true)}
           >
             <Plus className="h-4 w-4" aria-hidden />
-            Work change
+            <span className="max-[359px]:hidden">Work change</span>
           </Button>
         )}
       </PageHeader>

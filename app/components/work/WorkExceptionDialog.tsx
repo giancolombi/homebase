@@ -153,7 +153,7 @@ export default function WorkExceptionDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Starts</Label>
-            <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
               <Input
                 type="date"
                 aria-label="Start day"
@@ -172,7 +172,7 @@ export default function WorkExceptionDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Ends</Label>
-            <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
               <Input
                 type="date"
                 aria-label="End day"
