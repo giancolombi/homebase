@@ -1,12 +1,17 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
+import { Plus, TriangleAlert } from "lucide-react";
 
 import { useFamilyStore } from "@/store/familyStore";
 import PageHeader from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import WorkExceptionDialog from "@/components/work/WorkExceptionDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
+import { useWorkSchedule } from "@/hooks/use-work-schedule";
 import { MEMBER_COLORS } from "@/lib/memberColors";
 import { cn } from "@/lib/utils";
 import {
@@ -17,12 +22,20 @@ import {
   withSyncedEvents,
 } from "@/lib/weekAhead";
 import type { DayPlan, PlannedMeal } from "@/lib/weekAhead";
+import {
+  clashFor,
+  describeSpan,
+  exceptionsOn,
+  workOn,
+} from "@/lib/workSchedule";
+import type { DaySpan, WorkLine } from "@/lib/workSchedule";
 import type {
   CalendarEvent,
   FamilyMember,
   MealType,
   Task,
 } from "@/types/family";
+import type { WorkException } from "@/types/work";
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
@@ -93,11 +106,14 @@ function Row({
   lead,
   title,
   detail,
+  warning,
   children,
 }: {
   lead: ReactNode;
   title: string;
   detail?: string;
+  /** Something the family should sort out, said in words and marked. */
+  warning?: string;
   children?: ReactNode;
 }) {
   return (
@@ -114,20 +130,63 @@ function Row({
             {detail}
           </span>
         )}
+        {warning && (
+          <span className="flex items-start gap-1 pt-0.5 text-xs text-destructive">
+            <TriangleAlert aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
+            <span className="min-w-0 break-words">{warning}</span>
+          </span>
+        )}
       </span>
       {children}
     </li>
   );
 }
 
-function EventRow({ event, family }: { event: CalendarEvent; family: Family }) {
+function EventRow({
+  event,
+  family,
+  clash,
+}: {
+  event: CalendarEvent;
+  family: Family;
+  /** The work exception that takes this event's person away, if any. */
+  clash?: DaySpan;
+}) {
   return (
     <Row
       lead={isAllDay(event) ? "All day" : `${event.startTime}–${event.endTime}`}
       title={event.title}
       detail={event.location}
+      warning={clash && `Clashes with work: ${describeSpan(clash)}`}
     >
       <People ids={[event.memberId]} family={family} />
+    </Row>
+  );
+}
+
+/** One adult's working day: usual hours, then anything different today. */
+function WorkRow({ line, family }: { line: WorkLine; family: Family }) {
+  return (
+    <Row
+      lead={
+        line.hours ? `${line.hours.startTime}–${line.hours.endTime}` : "Work"
+      }
+      title={
+        line.spans.length > 0
+          ? line.spans.map(describeSpan).join(" · ")
+          : "Usual hours"
+      }
+    >
+      <People ids={[line.memberId]} family={family} />
+    </Row>
+  );
+}
+
+/** A one-off change to someone's work on a day of the week ahead. */
+function WorkChangeRow({ span, family }: { span: DaySpan; family: Family }) {
+  return (
+    <Row lead="Work" title={describeSpan(span)}>
+      <People ids={[span.exception.memberId]} family={family} />
     </Row>
   );
 }
@@ -185,15 +244,21 @@ function TaskRow({
 function Group({
   heading,
   empty,
+  action,
   children,
 }: {
   heading: string;
   empty: string;
+  /** A link beside the heading, for example to where this is edited. */
+  action?: ReactNode;
   children: ReactNode[];
 }) {
   return (
     <div>
-      <h3 className={GROUP_HEADING_CLASS}>{heading}</h3>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className={GROUP_HEADING_CLASS}>{heading}</h3>
+        {action}
+      </div>
       {children.length === 0 ? (
         <p className="py-2 text-sm text-muted-foreground">{empty}</p>
       ) : (
@@ -257,6 +322,19 @@ export default function HomePage() {
 
   const family: Family = { members, currentUserId };
 
+  // Work hours are entered by hand and kept on the server for both adults.
+  const { data: schedule } = useWorkSchedule(syncFamilyId);
+  const [addingWorkChange, setAddingWorkChange] = useState(false);
+  const adults = members.filter((m) => m.role === "adult");
+  const exceptions: WorkException[] = schedule?.exceptions ?? [];
+  const workToday = schedule
+    ? workOn(
+        today,
+        adults.map((m) => m.id),
+        schedule,
+      )
+    : [];
+
   const toggleTask = (task: Task) => {
     const finishing = task.status !== "done";
     if (finishing) setFinishedHere((ids) => new Set(ids).add(task.id));
@@ -265,7 +343,20 @@ export default function HomePage() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="Home" subtitle={format(new Date(), "EEEE, MMMM d")} />
+      <PageHeader title="Home" subtitle={format(new Date(), "EEEE, MMMM d")}>
+        {!isDemo && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 min-w-11"
+            aria-label="Work change"
+            onClick={() => setAddingWorkChange(true)}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            <span className="max-[359px]:hidden">Work change</span>
+          </Button>
+        )}
+      </PageHeader>
       {fetchError && (
         <div className="border-b border-destructive/20 bg-destructive/10 px-4 py-2 text-xs text-destructive">
           Synced calendars could not be loaded. Showing events saved in
@@ -283,9 +374,32 @@ export default function HomePage() {
           <div className="space-y-4 rounded-lg border border-border bg-card p-4">
             <Group heading="Calendar" empty="Nothing on the calendar today.">
               {todayPlan.events.map((e) => (
-                <EventRow key={e.id} event={e} family={family} />
+                <EventRow
+                  key={e.id}
+                  event={e}
+                  family={family}
+                  clash={clashFor(e, today, exceptions)}
+                />
               ))}
             </Group>
+            {!isDemo && (
+              <Group
+                heading="Work"
+                empty="No work hours for today."
+                action={
+                  <Link
+                    to="/work"
+                    className="-my-2 flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Edit work hours
+                  </Link>
+                }
+              >
+                {workToday.map((line) => (
+                  <WorkRow key={line.memberId} line={line} family={family} />
+                ))}
+              </Group>
+            )}
             <Group heading="Meals" empty="No meals planned today.">
               {todayPlan.meals.map((m) => (
                 <MealRow key={`${m.mealType}-${m.title}`} meal={m} />
@@ -325,8 +439,13 @@ export default function HomePage() {
           <div className="space-y-3">
             {weekAhead.map((plan, i) => {
               const date = parseISO(plan.day);
+              // Only what differs from the usual week, to keep each day short.
+              const workChanges = exceptionsOn(plan.day, exceptions);
               const isEmpty =
-                plan.events.length + plan.meals.length + plan.tasks.length ===
+                plan.events.length +
+                  workChanges.length +
+                  plan.meals.length +
+                  plan.tasks.length ===
                 0;
               return (
                 <div
@@ -347,7 +466,19 @@ export default function HomePage() {
                   ) : (
                     <ul className="divide-y divide-border">
                       {plan.events.map((e) => (
-                        <EventRow key={e.id} event={e} family={family} />
+                        <EventRow
+                          key={e.id}
+                          event={e}
+                          family={family}
+                          clash={clashFor(e, plan.day, exceptions)}
+                        />
+                      ))}
+                      {workChanges.map((span) => (
+                        <WorkChangeRow
+                          key={span.exception.id}
+                          span={span}
+                          family={family}
+                        />
                       ))}
                       {plan.meals.map((m) => (
                         <MealRow key={`${m.mealType}-${m.title}`} meal={m} />
@@ -368,6 +499,15 @@ export default function HomePage() {
           </div>
         </section>
       </div>
+
+      <WorkExceptionDialog
+        open={addingWorkChange}
+        onOpenChange={setAddingWorkChange}
+        familyId={syncFamilyId}
+        adults={adults}
+        defaultMemberId={currentUserId}
+        today={today}
+      />
     </div>
   );
 }

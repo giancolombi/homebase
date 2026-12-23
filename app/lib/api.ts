@@ -1,3 +1,5 @@
+import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
+
 // API client — replaces Supabase client
 // All requests go to /api/* which Vite proxies to the Express server in dev
 
@@ -928,6 +930,44 @@ export const planning = {
   async remove(familyId: string, id: string): Promise<void> {
     return request(`/api/planning/items/${id}?${qs({ familyId })}`, {
       method: "DELETE",
+    });
+  },
+};
+
+// ---- Work schedule API (usual week, one-off exceptions, confirmations) ----
+
+export const work = {
+  get(familyId: string): Promise<WorkSchedule> {
+    return request<WorkSchedule>(`/api/work?${qs({ familyId })}`);
+  },
+  saveHours(
+    familyId: string,
+    memberId: string,
+    days: Omit<WorkHours, "memberId">[],
+  ): Promise<void> {
+    return request(`/api/work/hours/${memberId}`, {
+      method: "PUT",
+      body: JSON.stringify({ familyId, days }),
+    });
+  },
+  addException(
+    familyId: string,
+    exception: Omit<WorkException, "id">,
+  ): Promise<WorkException> {
+    return request<WorkException>(`/api/work/exceptions`, {
+      method: "POST",
+      body: JSON.stringify({ ...exception, familyId }),
+    });
+  },
+  removeException(familyId: string, id: string): Promise<void> {
+    return request(`/api/work/exceptions/${id}?${qs({ familyId })}`, {
+      method: "DELETE",
+    });
+  },
+  confirm(familyId: string, memberId: string, through: string): Promise<void> {
+    return request(`/api/work/confirm`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, memberId, through }),
     });
   },
 };
