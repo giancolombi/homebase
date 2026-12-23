@@ -205,8 +205,10 @@ test.describe("Tasks", () => {
     // Default categories live inside the "Add Category" Popover. Open it.
     await page.getByRole("button", { name: /Add Category/ }).click();
 
+    // "Home" is also an entry in the menu, so look inside the popover.
+    const popover = page.getByRole("dialog");
     for (const cat of ["Home", "School", "Work", "Health", "Errands"]) {
-      await expect(page.getByText(cat, { exact: true })).toBeVisible();
+      await expect(popover.getByText(cat, { exact: true })).toBeVisible();
     }
   });
 

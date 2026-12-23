@@ -78,7 +78,7 @@ test.describe("Joining a family from an invite", () => {
     ).toBeVisible();
     await partner.getByLabel("Password").fill(TEST_PASSWORD);
     await partner.getByRole("button", { name: "Accept & Join Family" }).click();
-    await expect(partner).toHaveURL(/\/calendar/, { timeout: 15_000 });
+    await expect(partner).toHaveURL(/\/home/, { timeout: 15_000 });
 
     // They are in the same family: they see the owner in Settings.
     await partner.goto("/settings");
@@ -160,7 +160,7 @@ test.describe("Joining a family from an invite", () => {
     ).toBeVisible();
     await expect(partner.getByLabel("Password")).toHaveCount(0);
     await partner.getByRole("button", { name: "Switch Family & Join" }).click();
-    await expect(partner).toHaveURL(/\/calendar/, { timeout: 15_000 });
+    await expect(partner).toHaveURL(/\/home/, { timeout: 15_000 });
 
     await partner.goto("/settings");
     await expect(

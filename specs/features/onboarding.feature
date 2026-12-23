@@ -90,13 +90,13 @@ Feature: Onboarding wizard
     Then `POST /api/onboarding/finish` is called
     And `families.onboarding_completed_at` is set on the server
     And the store's `onboardingComplete` is true
-    And the user navigates to /calendar
+    And the user navigates to /home
 
   Scenario: Step 3 "I'll do this later" still finalizes onboarding
     Given the user has reached Step 3 without connecting any calendar
     When they click "I'll do this later"
     Then `POST /api/onboarding/finish` is still called
-    And the user lands on /calendar
+    And the user lands on /home
 
   # ---- Survives reload mid-flow -------------------------------------------
 
@@ -119,7 +119,7 @@ Feature: Onboarding wizard
     When they sign in for the first time on a new browser
     Then `/api/auth/me` returns `onboardingComplete: true`
     And AuthContext sets the local store's `onboardingComplete` to true
-    And the user lands on /calendar — not the wizard
+    And the user lands on /home — not the wizard
 
   Scenario: Existing user with a family but no onboarding_completed_at
     Given a user has a `families` row but `onboarding_completed_at IS NULL`

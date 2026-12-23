@@ -99,7 +99,7 @@ test.describe("Settings", () => {
     await page.getByRole("button", { name: /Sign Out/i }).click();
     await expect(page).toHaveURL(/\/$|\/auth/);
     await signIn(page, email, newPassword);
-    await expect(page).toHaveURL(/\/calendar/, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/home/, { timeout: 10_000 });
   });
 
   // Regression: member removal used to be local-only — the next server pull

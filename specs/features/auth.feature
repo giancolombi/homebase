@@ -44,7 +44,7 @@ Feature: Authentication
     Then the response includes the JWT
     And the response user includes the user's `familyId` and `onboardingComplete: true`
     And the AuthContext mirrors `onboardingComplete: true` into the store
-    And the user lands on /calendar (not /auth, not onboarding)
+    And the user lands on /home (not /auth, not onboarding)
 
   Scenario: Sign in with valid credentials, onboarding not finished
     Given an account exists whose `families.onboarding_completed_at IS NULL`

@@ -171,7 +171,7 @@ test.describe("Calendar", () => {
     await signUpAndOnboard(page);
     await addChild(page, "Sam");
 
-    await page.goto("/");
+    await page.goto("/calendar");
     await addEvent(page, "Swim class");
     await page.getByRole("button", { name: /Swim class/ }).click();
     const dialog = page.getByRole("dialog", { name: "Edit Event" });
@@ -258,7 +258,7 @@ test.describe("Calendar", () => {
   test("hour labels line up with each person's hours", async ({ page }) => {
     await signUpAndOnboard(page);
     await addChild(page, "Sam");
-    await page.goto("/");
+    await page.goto("/calendar");
 
     const label = page.getByTestId("hour-label-9");
     const linedUp = async () => {
@@ -442,7 +442,7 @@ test.describe("Calendar", () => {
       page.getByRole("button", { name: "Add Task" }).click(),
     ]);
 
-    await page.goto("/");
+    await page.goto("/calendar");
     await page.getByRole("button", { name: "Week" }).click();
     const chip = page.getByText("Renew passport");
     await expect(chip).toBeVisible();

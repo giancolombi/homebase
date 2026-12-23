@@ -108,7 +108,7 @@ export default function OnboardingFlow() {
     }
     store.completeOnboarding();
     setStep(0);
-    navigate("/calendar");
+    navigate("/home");
   };
 
   const totalSteps = 4;

@@ -4,6 +4,7 @@ import { signUpAndOnboard } from "./helpers";
 // Maps to scenarios in specs/features/shell.feature.
 
 const TITLED_PAGES = [
+  { path: "/home", title: "Home" },
   { path: "/tasks", title: "Tasks" },
   { path: "/meals", title: "Meals" },
   { path: "/finance", title: "Finance" },
