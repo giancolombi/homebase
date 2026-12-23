@@ -15,11 +15,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAreas } from "@/hooks/use-areas";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
 import { useGoals } from "@/hooks/use-goals";
+import { useMoneyDates } from "@/hooks/use-money-dates";
 import { useWeeklySyncs } from "@/hooks/use-weekly-sync";
 import { useWorkSchedule } from "@/hooks/use-work-schedule";
 import { byOwner, coverOn, describeCover } from "@/lib/areas";
 import type { CoverLine } from "@/lib/areas";
 import { summaryText } from "@/lib/goals";
+import { lastFullMonth, monthName } from "@/lib/moneyDate";
 import { thisAndLast } from "@/lib/weeklySync";
 import { MEMBER_COLORS } from "@/lib/memberColors";
 import { cn } from "@/lib/utils";
@@ -292,6 +294,10 @@ function Group({
   );
 }
 
+/** One row of the planning card: the weekly, monthly and yearly rhythm. */
+const PLAN_ROW_CLASS =
+  "flex min-h-11 items-center justify-between gap-3 px-4 py-3 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
 export default function HomePage() {
   const { user } = useAuth();
   const familyId = useFamilyStore((s) => s.familyId);
@@ -365,6 +371,9 @@ export default function HomePage() {
   const syncThisWeek = thisAndLast(weeklySyncs ?? [], today).thisWeek;
   const goalYear = Number(today.slice(0, 4));
   const { data: goalsData } = useGoals(syncFamilyId, goalYear);
+  const { data: moneyDates } = useMoneyDates(syncFamilyId);
+  const moneyMonth = lastFullMonth(today);
+  const moneyDateDone = !!moneyDates?.some((d) => d.month === moneyMonth);
   const ownerGroups = byOwner(
     areas ?? [],
     // The reader first.
@@ -410,49 +419,68 @@ export default function HomePage() {
         {!isDemo && <CapturePanel familyId={syncFamilyId} today={today} />}
 
         {!isDemo && (
-          <Link
-            to="/sync"
-            data-testid="home-sync"
-            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          <div
+            role="group"
+            aria-label="Planning"
+            data-testid="home-planning"
+            className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card"
           >
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-foreground">
-                Weekly sync
+            <Link to="/sync" data-testid="home-sync" className={PLAN_ROW_CLASS}>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">
+                  Weekly sync
+                </span>
+                <span className="block break-words text-xs text-muted-foreground">
+                  {!weeklySyncs
+                    ? "About 15 minutes"
+                    : syncThisWeek
+                      ? "Done this week"
+                      : "Not done yet this week"}
+                </span>
               </span>
-              <span className="block break-words text-xs text-muted-foreground">
-                {!weeklySyncs
-                  ? "About 15 minutes"
-                  : syncThisWeek
-                    ? "Done this week"
-                    : "Not done yet this week"}
+              <span className="shrink-0 text-xs font-medium text-primary">
+                {syncThisWeek ? "Open" : "Start"}
               </span>
-            </span>
-            <span className="shrink-0 text-xs font-medium text-primary">
-              {syncThisWeek ? "Open" : "Start"}
-            </span>
-          </Link>
-        )}
-
-        {!isDemo && (
-          <Link
-            to="/goals"
-            data-testid="home-goals"
-            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-foreground">
-                Goals for {goalYear}
+            </Link>
+            <Link
+              to="/money-date"
+              data-testid="home-money-date"
+              className={PLAN_ROW_CLASS}
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">
+                  Money date
+                </span>
+                <span className="block break-words text-xs text-muted-foreground">
+                  {!moneyDates
+                    ? "About 45 minutes, once a month"
+                    : `${monthName(moneyMonth)} · ${moneyDateDone ? "Done" : "Not done yet"}`}
+                </span>
               </span>
-              <span className="block break-words text-xs text-muted-foreground">
-                {goalsData
-                  ? summaryText(goalsData.goals)
-                  : "Carried through the year"}
+              <span className="shrink-0 text-xs font-medium text-primary">
+                {moneyDateDone ? "Open" : "Start"}
               </span>
-            </span>
-            <span className="shrink-0 text-xs font-medium text-primary">
-              Open
-            </span>
-          </Link>
+            </Link>
+            <Link
+              to="/goals"
+              data-testid="home-goals"
+              className={PLAN_ROW_CLASS}
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">
+                  Goals for {goalYear}
+                </span>
+                <span className="block break-words text-xs text-muted-foreground">
+                  {goalsData
+                    ? summaryText(goalsData.goals)
+                    : "Carried through the year"}
+                </span>
+              </span>
+              <span className="shrink-0 text-xs font-medium text-primary">
+                Open
+              </span>
+            </Link>
+          </div>
         )}
 
         <section aria-labelledby="home-today" data-testid="home-today">
