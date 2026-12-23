@@ -16,6 +16,7 @@ import { isPlaidOAuthReturn } from "@/lib/plaidLink";
 import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
 import AppLayout from "@/components/layout/AppLayout";
 import HomePage from "@/pages/HomePage";
+import WorkPage from "@/pages/WorkPage";
 import CalendarPage from "@/pages/CalendarPage";
 import TasksPage from "@/pages/TasksPage";
 import MealsPage from "@/pages/MealsPage";
@@ -115,6 +116,14 @@ function AppRoutes() {
           element={
             <AppLayout>
               <HomePage />
+            </AppLayout>
+          }
+        />
+        <Route
+          path="/work"
+          element={
+            <AppLayout>
+              <WorkPage />
             </AppLayout>
           }
         />
