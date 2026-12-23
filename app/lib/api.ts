@@ -1,4 +1,5 @@
 import type { Area, AreaDraft } from "@/types/area";
+import type { Capture, CaptureKind } from "@/types/capture";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
 // API client — replaces Supabase client
@@ -992,6 +993,32 @@ export const areas = {
   remove(familyId: string, id: string): Promise<void> {
     return request(`/api/areas/${id}?${qs({ familyId })}`, {
       method: "DELETE",
+    });
+  },
+};
+
+export const captures = {
+  list(familyId: string): Promise<{ captures: Capture[] }> {
+    return request<{ captures: Capture[] }>(
+      `/api/captures?${qs({ familyId })}`,
+    );
+  },
+  add(familyId: string, text: string): Promise<Capture> {
+    return request<Capture>(`/api/captures`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, text }),
+    });
+  },
+  /** Approve (saying what it became) or dismiss an open capture. */
+  close(
+    familyId: string,
+    id: string,
+    outcome: "approved" | "dismissed",
+    became?: CaptureKind,
+  ): Promise<void> {
+    return request(`/api/captures/${id}/close`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, outcome, became }),
     });
   },
 };
