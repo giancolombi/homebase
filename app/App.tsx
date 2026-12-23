@@ -17,6 +17,8 @@ import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
 import AppLayout from "@/components/layout/AppLayout";
 import HomePage from "@/pages/HomePage";
 import AreasPage from "@/pages/AreasPage";
+import GoalsPage from "@/pages/GoalsPage";
+import ReviewPage from "@/pages/ReviewPage";
 import SyncPage from "@/pages/SyncPage";
 import WorkPage from "@/pages/WorkPage";
 import CalendarPage from "@/pages/CalendarPage";
@@ -142,6 +144,22 @@ function AppRoutes() {
           element={
             <AppLayout>
               <SyncPage />
+            </AppLayout>
+          }
+        />
+        <Route
+          path="/goals"
+          element={
+            <AppLayout>
+              <GoalsPage />
+            </AppLayout>
+          }
+        />
+        <Route
+          path="/review"
+          element={
+            <AppLayout>
+              <ReviewPage />
             </AppLayout>
           }
         />
