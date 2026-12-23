@@ -1,3 +1,4 @@
+import type { Area, AreaDraft } from "@/types/area";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
 // API client — replaces Supabase client
@@ -968,6 +969,29 @@ export const work = {
     return request(`/api/work/confirm`, {
       method: "POST",
       body: JSON.stringify({ familyId, memberId, through }),
+    });
+  },
+};
+
+export const areas = {
+  list(familyId: string): Promise<{ areas: Area[] }> {
+    return request<{ areas: Area[] }>(`/api/areas?${qs({ familyId })}`);
+  },
+  add(familyId: string, area: AreaDraft): Promise<Area> {
+    return request<Area>(`/api/areas`, {
+      method: "POST",
+      body: JSON.stringify({ ...area, familyId }),
+    });
+  },
+  update(familyId: string, id: string, area: AreaDraft): Promise<Area> {
+    return request<Area>(`/api/areas/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ ...area, familyId }),
+    });
+  },
+  remove(familyId: string, id: string): Promise<void> {
+    return request(`/api/areas/${id}?${qs({ familyId })}`, {
+      method: "DELETE",
     });
   },
 };
