@@ -15,6 +15,7 @@ import type {
 } from "@/types/goal";
 import type { MoneyDate, MoneyNumbers } from "@/types/moneyDate";
 import type { MyReminders, ReminderSettings } from "@/types/reminder";
+import type { ServerCopy } from "@/lib/exportFile";
 import type { WeeklySync } from "@/types/weeklySync";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
@@ -1146,6 +1147,16 @@ export const moneyDates = {
     return request<MoneyDate>(`/api/money-dates/${month}`, {
       method: "PUT",
       body: JSON.stringify({ familyId, notes, numbers }),
+    });
+  },
+};
+
+export const exportData = {
+  /** Everything the family keeps on the server. Reading only. */
+  get(familyId: string): Promise<ServerCopy> {
+    return request<ServerCopy>(`/api/export?${qs({ familyId })}`, {
+      // A whole family's records can take longer than an ordinary request.
+      signal: AbortSignal.timeout(60_000),
     });
   },
 };
