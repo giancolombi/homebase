@@ -8,11 +8,16 @@
 // as "schema is ahead of tracking", and the migration is recorded as applied
 // without actually re-running. This lets us start tracking on a live DB
 // without re-creating tables that are already there.
+//
+// Before any new migration is applied, every table is copied into a spare
+// schema in the same database (see api/lib/migrationBackup.ts). If the copy
+// cannot be made, nothing is applied.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
+import { takeBackup } from "../api/lib/migrationBackup.js";
 
 // Local dev convenience: pick up DATABASE_URL from .env (real environment
 // variables win; production containers have no .env so this is a no-op).
@@ -21,7 +26,9 @@ if (existsSync(".env")) {
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_DIR = join(__dirname, "..", "api", "migrations");
+// A folder can be named on the command line; the tests use that.
+const MIGRATIONS_DIR =
+  process.argv[2] || join(__dirname, "..", "api", "migrations");
 
 // Postgres SQLSTATE codes that indicate "this object already exists" — i.e.
 // the migration's effect is already present, so we can mark it applied.
@@ -67,6 +74,25 @@ async function main() {
       "SELECT filename FROM schema_migrations",
     );
     const applied = new Set<string>(appliedRows.rows.map((r) => r.filename));
+
+    const pending = files.filter((f) => !applied.has(f));
+    if (pending.length === 0) {
+      console.log("Backup: no new database changes, so no copy was needed.");
+    } else {
+      // Throws when the copy cannot be made, and then nothing is applied.
+      const backup = await takeBackup(client, new Date(), pending);
+      if (!backup) {
+        console.log("Backup: nothing to copy yet (a new database).");
+      } else {
+        console.log(
+          `Backup: copied ${backup.tables} tables (${backup.rows} rows) to ${backup.name} before ${pending.join(", ")}`,
+        );
+        for (const old of backup.dropped)
+          console.log(`Backup: dropped the older copy ${old}`);
+        for (const old of backup.stuck)
+          console.warn(`Backup: could not drop the older copy ${old}`);
+      }
+    }
 
     let appliedCount = 0;
     let skippedCount = 0;
