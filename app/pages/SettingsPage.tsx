@@ -27,6 +27,7 @@ import {
 import { AddMemberDialog } from "@/components/settings/AddMemberDialog";
 import { EditProfileDialog } from "@/components/settings/EditProfileDialog";
 import { AppleConnectDialog } from "@/components/settings/AppleConnectDialog";
+import RemindersCard from "@/components/settings/RemindersCard";
 import EventKitConnectCard from "@/components/calendar/EventKitConnectCard";
 import { InviteLinkDialog } from "@/components/settings/InviteLinkDialog";
 import { calendar, invite, type InviteSendResult } from "@/lib/api";
@@ -527,6 +528,8 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         )}
+
+        <RemindersCard />
 
         {/* Other adults note */}
         {otherAdults.length > 0 && (

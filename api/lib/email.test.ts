@@ -7,7 +7,7 @@ vi.mock("resend", () => ({
   },
 }));
 
-import { escapeHtml, sendInviteEmail } from "./email.js";
+import { escapeHtml, reminderHtml, sendInviteEmail } from "./email.js";
 
 describe("escapeHtml", () => {
   it("escapes HTML metacharacters", () => {
@@ -53,5 +53,28 @@ describe("sendInviteEmail", () => {
     sendMock.mockResolvedValueOnce({ data: { id: "email-1" }, error: null });
 
     await expect(sendInviteEmail(invite)).resolves.toEqual({ sent: true });
+  });
+});
+
+describe("reminderHtml", () => {
+  const html = reminderHtml({
+    subject: "Time for the weekly sync",
+    line: "About 15 minutes. <b>Ready</b>.",
+    button: "Open the weekly sync",
+    url: "https://example.test/sync?a=1&b=2",
+    settingsUrl: "https://example.test/settings",
+  });
+
+  it("says what it is time for and links to the page and to Settings", () => {
+    expect(html).toContain("Time for the weekly sync");
+    expect(html).toContain('href="https://example.test/sync?a=1&amp;b=2"');
+    expect(html).toContain("Open the weekly sync");
+    expect(html).toContain('href="https://example.test/settings"');
+    expect(html).toContain("You turned this reminder on in Homebase.");
+  });
+
+  it("writes its text as text, never as markup", () => {
+    expect(html).toContain("&lt;b&gt;Ready&lt;/b&gt;");
+    expect(html).not.toContain("<b>Ready</b>");
   });
 });

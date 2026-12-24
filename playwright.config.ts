@@ -31,7 +31,9 @@ export default defineConfig({
   ...(useLocalStack && {
     webServer: [
       {
-        command: "pnpm run server",
+        // Look for due reminders every 2 seconds, so the reminder test
+        // does not wait a minute for the server's usual check.
+        command: "REMINDER_CHECK_SECONDS=2 pnpm run server",
         url: "http://localhost:3001/api/health",
         reuseExistingServer: !process.env.CI,
         timeout: 60_000,

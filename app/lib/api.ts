@@ -14,6 +14,7 @@ import type {
   QuarterlyReview,
 } from "@/types/goal";
 import type { MoneyDate, MoneyNumbers } from "@/types/moneyDate";
+import type { MyReminders, ReminderSettings } from "@/types/reminder";
 import type { WeeklySync } from "@/types/weeklySync";
 import type { WorkException, WorkHours, WorkSchedule } from "@/types/work";
 
@@ -1145,6 +1146,30 @@ export const moneyDates = {
     return request<MoneyDate>(`/api/money-dates/${month}`, {
       method: "PUT",
       body: JSON.stringify({ familyId, notes, numbers }),
+    });
+  },
+};
+
+export const reminders = {
+  /** The signed-in adult's own reminders. */
+  mine(familyId: string): Promise<MyReminders> {
+    return request<MyReminders>(`/api/reminders?${qs({ familyId })}`);
+  },
+  save(
+    familyId: string,
+    timeZone: string,
+    settings: ReminderSettings,
+  ): Promise<MyReminders> {
+    return request<MyReminders>("/api/reminders", {
+      method: "PUT",
+      body: JSON.stringify({ familyId, timeZone, settings }),
+    });
+  },
+  /** Send one test email to the signed-in adult. */
+  test(familyId: string): Promise<{ sent: boolean; to: string }> {
+    return request<{ sent: boolean; to: string }>("/api/reminders/test", {
+      method: "POST",
+      body: JSON.stringify({ familyId }),
     });
   },
 };
