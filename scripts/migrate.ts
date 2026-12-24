@@ -17,7 +17,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
-import { takeBackup } from "../api/lib/migrationBackup.js";
 
 // Local dev convenience: pick up DATABASE_URL from .env (real environment
 // variables win; production containers have no .env so this is a no-op).
@@ -49,6 +48,12 @@ async function main() {
     console.log("DATABASE_URL not set; skipping migrations.");
     return;
   }
+
+  // Loaded here, not at the top: the frontend image holds scripts/ and
+  // api/migrations/ but none of the API's code (see Dockerfile), and it must
+  // get past the skip above. With a database, a missing copy step stops the
+  // run before anything is applied.
+  const { takeBackup } = await import("../api/lib/migrationBackup.js");
 
   const files = readdirSync(MIGRATIONS_DIR)
     .filter((f) => f.endsWith(".sql"))
