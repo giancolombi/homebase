@@ -226,3 +226,45 @@ export async function sendPasswordResetEmail(options: {
     `,
   });
 }
+
+interface ReminderEmail {
+  subject: string;
+  line: string;
+  button: string;
+  url: string;
+  settingsUrl: string;
+}
+
+/**
+ * The body of a reminder: what it is time for, and a link to the page. It
+ * carries no family details.
+ */
+export function reminderHtml(options: ReminderEmail): string {
+  const { subject, line, button, url, settingsUrl } = options;
+  return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
+        <h1 style="font-size: 20px; font-weight: 600; margin: 0 0 12px;">${escapeHtml(subject)}</h1>
+        <p style="font-size: 15px; color: #1f2937; line-height: 1.6;">
+          ${escapeHtml(line)}
+        </p>
+        <p style="margin: 24px 0;">
+          <a href="${escapeHtml(url)}" style="display: inline-block; background: #0f766e; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 600; padding: 12px 20px; border-radius: 8px;">${escapeHtml(button)}</a>
+        </p>
+        <p style="font-size: 13px; color: #9ca3af; line-height: 1.5; margin-top: 32px;">
+          You turned this reminder on in Homebase. Change it or turn it off
+          in <a href="${escapeHtml(settingsUrl)}" style="color: #6b7280;">Settings</a>.
+        </p>
+      </div>
+    `;
+}
+
+/** A reminder the person turned on for themself. */
+export async function sendReminderEmail(
+  options: ReminderEmail & { to: string },
+): Promise<{ sent: boolean }> {
+  return sendOrLog({
+    to: options.to,
+    subject: options.subject,
+    html: reminderHtml(options),
+  });
+}
