@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, expect } from "@playwright/test";
@@ -196,5 +202,34 @@ test.describe("A copy of our data before any database change", () => {
       );
       expect(recorded.rows).toHaveLength(0);
     });
+  });
+
+  test("the web service, with no database and no API code, still deploys", () => {
+    // The same files the frontend image holds (see Dockerfile): scripts/ and
+    // api/migrations/, and nothing else of the API. Kept inside the project
+    // so the runner finds its packages, as it does in the image.
+    const image = join(process.cwd(), "test-results", `web-image-${TAG}`);
+    mkdirSync(join(image, "scripts"), { recursive: true });
+    mkdirSync(join(image, "api", "migrations"), { recursive: true });
+    copyFileSync(
+      join(process.cwd(), "scripts", "migrate.ts"),
+      join(image, "scripts", "migrate.ts"),
+    );
+    writeFileSync(join(image, "api", "migrations", "001_x.sql"), "SELECT 1;");
+
+    const env = { ...process.env };
+    delete env.DATABASE_URL;
+    try {
+      const run = spawnSync(
+        join(process.cwd(), "node_modules", ".bin", "tsx"),
+        ["scripts/migrate.ts"],
+        { cwd: image, env, encoding: "utf8" },
+      );
+      const out = `${run.stdout}\n${run.stderr}`;
+      expect(run.status, out).toBe(0);
+      expect(out).toContain("DATABASE_URL not set; skipping migrations.");
+    } finally {
+      rmSync(image, { recursive: true, force: true });
+    }
   });
 });

@@ -37,3 +37,9 @@ Feature: A copy of our data before any database change
     Then the deploy step fails
     And the change is not applied
     And no new copy exists
+
+  Scenario: The web service has no database and nothing to copy
+    Given the web service, which holds no database address
+    And holds the migration runner but none of the API's code
+    When it deploys
+    Then the step passes and says migrations were skipped
