@@ -1,0 +1,148 @@
+// Pulling a linked login's transactions from Plaid, safely.
+//
+// In the first seconds after a link Plaid is still loading the login's
+// history and sends several webhooks. Pulls that overlap, or a pull that is
+// mid-way when the history changes, fail: Plaid answers "data changed
+// mid-page" or its per-login rate limit, and the bank is left showing a sync
+// problem with nothing loaded. So: one pull per login at a time, and a pull
+// that is told the data changed starts again from where it began.
+
+/** One page of Plaid's /transactions/sync. */
+export interface SyncPage<T, R> {
+  added: T[];
+  modified: T[];
+  removed: R[];
+  has_more: boolean;
+  next_cursor: string;
+}
+
+export interface Pulled<T, R> {
+  added: T[];
+  modified: T[];
+  removed: R[];
+  cursor: string | null;
+}
+
+/** Plaid's code for "the data changed while you were paging through it". */
+export const MUTATION = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION";
+
+/** How many times a pull starts again before it gives up. */
+export const MAX_RESTARTS = 5;
+
+/** The most Plaid gives per page; its default is 100. */
+export const PAGE_SIZE = 500;
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** The code Plaid gave for a failed call, if it gave one. */
+export function plaidErrorCode(err: unknown): string | null {
+  if (!err || typeof err !== "object") return null;
+  const data = (err as { response?: { data?: unknown } }).response?.data;
+  if (!data || typeof data !== "object") return null;
+  const code = (data as { error_code?: unknown }).error_code;
+  return typeof code === "string" ? code : null;
+}
+
+/**
+ * What is safe to write to the log about a failed Plaid call.
+ *
+ * The error object carries the request it was for, and that request holds
+ * the Plaid secret (a header) and the login's access token (the body).
+ * Printing the object prints both. This keeps only Plaid's own answer, or,
+ * when there was no answer, what went wrong.
+ */
+export function safePlaidError(err: unknown): unknown {
+  if (!err || typeof err !== "object") return err;
+  const e = err as {
+    response?: { data?: unknown; status?: unknown };
+    isAxiosError?: unknown;
+    config?: unknown;
+    request?: unknown;
+    message?: unknown;
+    code?: unknown;
+  };
+  if (e.response && typeof e.response === "object" && "data" in e.response) {
+    return e.response.data;
+  }
+  if (e.isAxiosError || e.config || e.request) {
+    return { message: e.message, code: e.code };
+  }
+  return err;
+}
+
+/**
+ * Walk the pages from `start` until there are no more.
+ *
+ * If Plaid says the data changed mid-walk, what was gathered is thrown away
+ * and the walk starts again from `start`, after a short pause, as Plaid's
+ * documentation says to. Any other error is thrown at once.
+ */
+export async function pullAll<T, R>(
+  fetchPage: (cursor: string | null) => Promise<SyncPage<T, R>>,
+  start: string | null,
+  pause: (ms: number) => Promise<void> = sleep,
+): Promise<Pulled<T, R>> {
+  for (let restarts = 0; ; restarts++) {
+    const pulled: Pulled<T, R> = {
+      added: [],
+      modified: [],
+      removed: [],
+      cursor: start,
+    };
+    try {
+      let more = true;
+      while (more) {
+        const page = await fetchPage(pulled.cursor);
+        pulled.added.push(...page.added);
+        pulled.modified.push(...page.modified);
+        pulled.removed.push(...page.removed);
+        pulled.cursor = page.next_cursor;
+        more = page.has_more;
+      }
+      return pulled;
+    } catch (err) {
+      if (plaidErrorCode(err) !== MUTATION || restarts >= MAX_RESTARTS) {
+        throw err;
+      }
+      await pause(1000 * (restarts + 1));
+    }
+  }
+}
+
+/**
+ * Run one job at a time per key.
+ *
+ * A call that arrives while a job is running waits for it and then runs.
+ * Calls that arrive while one is already waiting share that waiting run, so
+ * a burst of webhooks becomes one more pull, not one each. The waiting run
+ * starts after the burst, so it sees whatever the burst was about.
+ */
+export function oneAtATime<T>() {
+  const running = new Map<string, Promise<T>>();
+  const waiting = new Map<string, Promise<T>>();
+
+  const start = (key: string, job: () => Promise<T>): Promise<T> => {
+    const run: Promise<T> = Promise.resolve()
+      .then(job)
+      .finally(() => {
+        if (running.get(key) === run) running.delete(key);
+      });
+    running.set(key, run);
+    return run;
+  };
+
+  return (key: string, job: () => Promise<T>): Promise<T> => {
+    const queued = waiting.get(key);
+    if (queued) return queued;
+    const current = running.get(key);
+    if (!current) return start(key, job);
+    const next = current
+      .catch(() => undefined)
+      .then(() => {
+        waiting.delete(key);
+        return start(key, job);
+      });
+    waiting.set(key, next);
+    return next;
+  };
+}

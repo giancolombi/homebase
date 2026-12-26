@@ -13,7 +13,7 @@ import familyRouter from "./family.js";
 import tasksRouter from "./tasks.js";
 import mealsRouter from "./meals.js";
 import financeRouter from "./finance.js";
-import plaidRouter from "./plaid.js";
+import plaidRouter, { retryFailedPulls } from "./plaid.js";
 import devicesRouter from "./devices.js";
 import planningRouter from "./planning.js";
 import workRouter from "./work.js";
@@ -123,6 +123,7 @@ app.listen(PRIVATE_PORT, () => {
   console.log(`API server running on http://localhost:${PRIVATE_PORT}`);
   // Look for due reminders for as long as the server runs.
   startReminders();
+  void retryFailedPulls();
 });
 
 if (HEALTHCHECK_PORT !== PRIVATE_PORT) {

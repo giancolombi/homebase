@@ -44,8 +44,27 @@ Feature: Finance — accounts, transactions, Plaid
     Then `POST /api/plaid/exchange` swaps the public_token for an access_token
     And `plaid_items` gets a row with the encrypted access_token
     And `bank_accounts` gets a row per Plaid account
-    And the first transactions sync runs synchronously
+    And the first transactions pull starts, and linking waits for it up to 8 seconds
     And the toast says "Bank connected"
+
+  Scenario: A bank that is still loading its history does not show a sync problem
+    Given a bank was just connected and Plaid is still loading its history
+    And Plaid sends several "new transactions" notices in the same seconds
+    Then only one pull runs for that bank at a time
+    And a burst of notices becomes one more pull, not one each
+    And a pull that is told the history changed starts again from where it began
+    And the bank does not show a sync problem
+    And a long history keeps loading after linking has answered
+
+  Scenario: A bank whose last pull failed is tried again after a restart
+    Given a bank shows a sync problem
+    When the server restarts
+    Then that bank is pulled again without anyone pressing refresh
+
+  Scenario: A failed pull is logged without secrets
+    When a pull from Plaid fails
+    Then the log has Plaid's own answer
+    And it has neither the Plaid secret nor the bank's access token
 
   Scenario: Resume Plaid Link after an OAuth bank redirect
     Given the user clicked "Connect a bank" and a link token was issued
