@@ -21,22 +21,26 @@ import {
   linkProductsFor,
   splitAlreadyConnected,
 } from "./lib/plaidProducts.js";
+import {
+  oneAtATime,
+  PAGE_SIZE,
+  pullAll,
+  safePlaidError,
+} from "./lib/plaidSync.js";
 
 // Two years of history so the money dashboard can compare a period with the
 // same period last year. Plaid's default is 90 days, and the depth is fixed
 // when transactions are first pulled for a login.
 const TRANSACTION_DAYS = 730;
 
-// Plaid SDK errors carry .response.data with rich diagnostics — narrow safely.
-function plaidErrorPayload(err: unknown): unknown {
-  if (err && typeof err === "object" && "response" in err) {
-    const response = (err as { response?: { data?: unknown } }).response;
-    if (response && typeof response === "object" && "data" in response) {
-      return response.data;
-    }
-  }
-  return err;
-}
+// How long linking a bank waits for its first pull before it answers. The
+// app gives a request 15 seconds; a long history keeps loading after that.
+const FIRST_PULL_WAIT_MS = 8_000;
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+// What is safe to log about a failed Plaid call: Plaid's own answer, never
+// the request, which holds the Plaid secret and the login's access token.
+const plaidErrorPayload = safePlaidError;
 
 // ---------------------------------------------------------------------------
 // Plaid client. Configured once from env. In production, PLAID_ENV must be
@@ -299,13 +303,17 @@ router.post(
 
       await db.query("COMMIT");
 
-      // Kick off initial transaction sync. Done inline so the client sees data
-      // on the next list call; failures don't invalidate the link itself.
-      try {
-        await syncItemTransactions(plaidItemDbId);
-      } catch (err) {
-        console.warn("Initial Plaid transaction sync failed:", err);
-      }
+      // Kick off the first pull. It is waited for only a few seconds, so the
+      // client sees data on its next list call when the history is short; a
+      // long history keeps loading after the link is confirmed. A failure
+      // doesn't invalidate the link itself.
+      const firstPull = syncItemTransactions(plaidItemDbId).catch((err) => {
+        console.warn(
+          "Initial Plaid transaction sync failed:",
+          plaidErrorPayload(err),
+        );
+      });
+      await Promise.race([firstPull, pause(FIRST_PULL_WAIT_MS)]);
 
       res.status(201).json({
         itemId: plaidItemDbId,
@@ -393,7 +401,7 @@ router.delete(
       } catch (err) {
         console.warn(
           "Plaid itemRemove failed (continuing with local delete):",
-          err,
+          plaidErrorPayload(err),
         );
       }
 
@@ -402,7 +410,7 @@ router.delete(
       ]);
       res.json({ ok: true });
     } catch (err) {
-      console.error("Plaid item delete error:", err);
+      console.error("Plaid item delete error:", plaidErrorPayload(err));
       res.status(500).json({ error: "Failed to remove item" });
     }
   },
@@ -440,7 +448,7 @@ router.post("/webhook", async (req, res) => {
     if (row.rows.length === 0) return;
     await syncItemTransactions(row.rows[0].id);
   } catch (err) {
-    console.error("Plaid webhook sync failed:", err);
+    console.error("Plaid webhook sync failed:", plaidErrorPayload(err));
   }
 });
 
@@ -456,7 +464,19 @@ interface SyncCounts {
   removed: number;
 }
 
-async function syncItemTransactions(
+// One pull per login at a time. Plaid sends several webhooks in the seconds
+// after a link, while it is still loading the history; pulls that overlap
+// fail each other ("data changed mid-page", then the per-login rate limit)
+// and leave the bank showing a sync problem.
+const onePullPerItem = oneAtATime<SyncCounts>();
+
+function syncItemTransactions(plaidItemDbId: string): Promise<SyncCounts> {
+  return onePullPerItem(plaidItemDbId, () =>
+    pullItemTransactions(plaidItemDbId),
+  );
+}
+
+async function pullItemTransactions(
   plaidItemDbId: string,
 ): Promise<SyncCounts> {
   const client = getClient();
@@ -487,20 +507,26 @@ async function syncItemTransactions(
 
   try {
     // A 401(k)-only or mortgage-only login has no transactions to pull.
-    let hasMore = hasTransactionAccounts(accountTypes);
-    while (hasMore) {
-      const resp = await client.transactionsSync({
-        access_token: accessToken,
-        cursor: cursor ?? undefined,
-        // Only read on the first pull for a login that wasn't linked as a
-        // bank; bank links set the depth when the link token is created.
-        ...(cursor ? {} : { options: { days_requested: TRANSACTION_DAYS } }),
-      });
-      added.push(...resp.data.added);
-      modified.push(...resp.data.modified);
-      removed.push(...resp.data.removed);
-      hasMore = resp.data.has_more;
-      cursor = resp.data.next_cursor;
+    if (hasTransactionAccounts(accountTypes)) {
+      // Starts again from the saved cursor if the history changes mid-walk.
+      const pulled = await pullAll<PlaidTransaction, RemovedTransaction>(
+        async (from) => {
+          const resp = await client.transactionsSync({
+            access_token: accessToken,
+            cursor: from ?? undefined,
+            count: PAGE_SIZE,
+            // Only read on the first pull for a login that wasn't linked as
+            // a bank; bank links set the depth when the link token is created.
+            ...(from ? {} : { options: { days_requested: TRANSACTION_DAYS } }),
+          });
+          return resp.data;
+        },
+        cursor,
+      );
+      added.push(...pulled.added);
+      modified.push(...pulled.modified);
+      removed.push(...pulled.removed);
+      cursor = pulled.cursor;
     }
   } catch (err) {
     await pool.query(
@@ -670,5 +696,31 @@ router.get("/items", requireAuth, async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: "Failed to list linked banks" });
   }
 });
+
+/**
+ * After a restart, try again the banks whose last pull failed. A bank left
+ * showing a sync problem then clears on its own instead of waiting for
+ * someone to press refresh. Does nothing where Plaid is not set up.
+ */
+export async function retryFailedPulls(): Promise<void> {
+  if (!process.env.PLAID_CLIENT_ID || !process.env.PLAID_SECRET) return;
+  try {
+    const failed = await pool.query(
+      `SELECT id FROM plaid_items WHERE sync_error IS NOT NULL`,
+    );
+    for (const row of failed.rows) {
+      try {
+        await syncItemTransactions(row.id as string);
+      } catch (err) {
+        console.warn(
+          "Plaid pull after a restart failed:",
+          plaidErrorPayload(err),
+        );
+      }
+    }
+  } catch (err) {
+    console.error("Plaid retry after a restart could not run:", err);
+  }
+}
 
 export default router;
