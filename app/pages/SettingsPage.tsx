@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useFamilyStore } from "@/store/familyStore";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { AddMemberDialog } from "@/components/settings/AddMemberDialog";
+import { MemberEmailDialog } from "@/components/settings/MemberEmailDialog";
 import { EditProfileDialog } from "@/components/settings/EditProfileDialog";
 import { AppleConnectDialog } from "@/components/settings/AppleConnectDialog";
 import RemindersCard from "@/components/settings/RemindersCard";
@@ -52,7 +54,9 @@ export default function SettingsPage() {
     currentUserId,
     calendarConnections,
     removeMember,
+    updateMember,
   } = useFamilyStore();
+  const queryClient = useQueryClient();
 
   const familyId = useFamilyStore((s) => s.familyId);
 
@@ -111,6 +115,13 @@ export default function SettingsPage() {
       (c) => c.memberId === memberId && c.provider === provider,
     );
 
+  // The adult whose invite email is being added or corrected.
+  const [emailFor, setEmailFor] = useState<{
+    id: string;
+    name: string;
+    email?: string;
+  } | null>(null);
+
   const [sendingInvite, setSendingInvite] = useState<string | null>(null);
   const [inviteResult, setInviteResult] = useState<InviteSendResult | null>(
     null,
@@ -145,6 +156,14 @@ export default function SettingsPage() {
       <InviteLinkDialog
         result={inviteResult}
         onClose={() => setInviteResult(null)}
+      />
+      <MemberEmailDialog
+        member={emailFor}
+        onClose={() => setEmailFor(null)}
+        onSaved={(id, email) => {
+          updateMember(id, { email });
+          queryClient.invalidateQueries({ queryKey: ["family-members"] });
+        }}
       />
       <PageHeader
         title="Settings"
@@ -222,11 +241,17 @@ export default function SettingsPage() {
               const memberIsAdmin = apiMember?.isAdmin ?? false;
               const memberInviteStatus =
                 apiMember?.inviteStatus ?? m.inviteStatus;
+              // The email is kept on the server's row for this person, so
+              // the button waits until they are known there.
+              const canSetEmail =
+                memberInviteStatus !== "accepted" &&
+                !!apiMembers?.some((a) => a.id === m.id && !a.hasAccount);
 
               return (
                 <div
                   key={m.id}
-                  className="flex items-center gap-3 p-2.5 rounded-lg bg-card border border-border"
+                  data-testid="adult-row"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 p-2.5 rounded-lg bg-card border border-border"
                 >
                   <Avatar className="h-8 w-8">
                     <AvatarFallback
@@ -238,9 +263,9 @@ export default function SettingsPage() {
                       {getMemberInitials(m.name)}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-medium text-foreground">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <p className="min-w-0 break-words text-sm font-medium text-foreground">
                         {m.name}
                       </p>
                       {memberIsAdmin && (
@@ -261,18 +286,18 @@ export default function SettingsPage() {
                           : "Pending"}
                       </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="break-words text-xs text-muted-foreground">
                       Adult{m.email ? ` · ${m.email}` : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {/* Admin toggle */}
                     {apiMember && (
                       <Button
                         variant={memberIsAdmin ? "secondary" : "outline"}
                         size="sm"
                         className={cn(
-                          "text-xs h-7 px-2.5 gap-1",
+                          "text-xs min-h-11 px-2.5 gap-1",
                           memberIsAdmin && "bg-primary/10 text-primary",
                         )}
                         onClick={() =>
@@ -291,12 +316,30 @@ export default function SettingsPage() {
                         Admin
                       </Button>
                     )}
+                    {/* Add or correct the email, until they join */}
+                    {canSetEmail && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 px-2.5 text-xs"
+                        aria-label={`${m.email ? "Change" : "Add"} email for ${m.name}`}
+                        onClick={() =>
+                          setEmailFor({
+                            id: m.id,
+                            name: m.name,
+                            email: m.email,
+                          })
+                        }
+                      >
+                        {m.email ? "Change email" : "Add email"}
+                      </Button>
+                    )}
                     {/* Send invite */}
                     {m.email && memberInviteStatus !== "accepted" && (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-xs min-h-7 px-2"
+                        className="text-xs min-h-11 px-2.5"
                         disabled={sendingInvite === m.id}
                         onClick={() => handleSendInvite(m.email!, m.id)}
                       >
@@ -311,7 +354,7 @@ export default function SettingsPage() {
                     {/* Delete member */}
                     <button
                       onClick={() => removeMember(m.id)}
-                      className="p-1 hover:bg-destructive/10 rounded-lg"
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-destructive/10"
                       aria-label={`Remove ${m.name}`}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />

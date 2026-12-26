@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import { requireAuth, type AuthRequest } from "./auth.js";
 import { isFamilyMember, resolveFamilyId } from "./lib/familyAuth.js";
 import pool from "./db.js";
+import { checkEmail, sameEmail } from "./lib/memberEmail.js";
 
 const router = Router();
 
@@ -154,6 +155,79 @@ router.patch(
     } catch (err) {
       console.error("Update member error:", err);
       res.status(500).json({ error: "Failed to update member" });
+    }
+  },
+);
+
+// PUT /api/family/members/:memberId/email — set the address an adult is
+// invited at. Only until they join: after that it is the address they sign
+// in with, and the key that links the member row to their account.
+router.put(
+  "/members/:memberId/email",
+  requireAuth,
+  async (req: AuthRequest, res: Response) => {
+    const memberId = req.params.memberId as string;
+
+    try {
+      const member = await resolveMemberForCaller(req, res, memberId);
+      if (!member) return;
+
+      const checked = checkEmail((req.body ?? {}).email);
+      if (!checked.ok) {
+        res.status(400).json({ error: checked.error });
+        return;
+      }
+      const email = checked.value;
+
+      const current = await pool.query(
+        `SELECT role, email, invite_status, user_id
+           FROM family_members WHERE id = $1`,
+        [memberId],
+      );
+      const row = current.rows[0];
+      if (row.role !== "adult") {
+        res.status(400).json({ error: "Only an adult is invited by email" });
+        return;
+      }
+      if (row.user_id || row.invite_status === "accepted") {
+        res.status(409).json({
+          error:
+            "They have already joined, so this is the address they sign in with",
+        });
+        return;
+      }
+
+      const clash = await pool.query(
+        `SELECT 1 FROM family_members
+          WHERE family_id = $1 AND id <> $2 AND lower(email) = lower($3)`,
+        [member.family_id, memberId, email],
+      );
+      if (clash.rows.length > 0) {
+        res
+          .status(409)
+          .json({ error: "Someone in your family already has that email" });
+        return;
+      }
+
+      // A link already sent was made for the old address: a new address
+      // makes it useless, so a mistyped one cannot be used to join.
+      if (sameEmail(row.email, email)) {
+        await pool.query(`UPDATE family_members SET email = $1 WHERE id = $2`, [
+          email,
+          memberId,
+        ]);
+      } else {
+        await pool.query(
+          `UPDATE family_members
+              SET email = $1, invite_token = NULL, invite_sent_at = NULL
+            WHERE id = $2`,
+          [email, memberId],
+        );
+      }
+      res.json({ id: memberId, email });
+    } catch (err) {
+      console.error("Set member email error:", err);
+      res.status(500).json({ error: "Failed to save the email" });
     }
   },
 );
