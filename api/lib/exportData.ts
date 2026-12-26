@@ -67,6 +67,7 @@ export const SECTIONS: Section[] = [
   { table: "goals", scope: "family", order: "year, created_at, id" },
   { table: "quarterly_reviews", scope: "family", order: "year, quarter" },
   { table: "money_dates", scope: "family", order: "month" },
+  { table: "annual_plans", scope: "family", order: "year" },
 
   { table: "reminder_settings", scope: "member", order: "member_id" },
   { table: "reminder_sends", scope: "member", order: "sent_at, id" },

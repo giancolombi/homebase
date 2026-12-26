@@ -14,12 +14,14 @@ import WorkExceptionDialog from "@/components/work/WorkExceptionDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAreas } from "@/hooks/use-areas";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
+import { useAnnualPlans } from "@/hooks/use-annual-plans";
 import { useGoals } from "@/hooks/use-goals";
 import { useMoneyDates } from "@/hooks/use-money-dates";
 import { useWeeklySyncs } from "@/hooks/use-weekly-sync";
 import { useWorkSchedule } from "@/hooks/use-work-schedule";
 import { byOwner, coverOn, describeCover } from "@/lib/areas";
 import type { CoverLine } from "@/lib/areas";
+import { inSeason, planOf, planningYear } from "@/lib/annualPlan";
 import { summaryText } from "@/lib/goals";
 import { lastFullMonth, monthName } from "@/lib/moneyDate";
 import { thisAndLast } from "@/lib/weeklySync";
@@ -374,6 +376,10 @@ export default function HomePage() {
   const { data: moneyDates } = useMoneyDates(syncFamilyId);
   const moneyMonth = lastFullMonth(today);
   const moneyDateDone = !!moneyDates?.some((d) => d.month === moneyMonth);
+  // Yearly planning is offered from November through January.
+  const planYear = planningYear(today);
+  const { data: annualPlans } = useAnnualPlans(syncFamilyId);
+  const yearPlanned = !!annualPlans && !!planOf(annualPlans, planYear);
   const ownerGroups = byOwner(
     areas ?? [],
     // The reader first.
@@ -480,6 +486,27 @@ export default function HomePage() {
                 Open
               </span>
             </Link>
+            {inSeason(today) && (
+              <Link
+                to="/year"
+                data-testid="home-year"
+                className={PLAN_ROW_CLASS}
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-foreground">
+                    Yearly planning
+                  </span>
+                  <span className="block break-words text-xs text-muted-foreground">
+                    {!annualPlans
+                      ? "Once a year"
+                      : `${planYear} · ${yearPlanned ? "Done" : "Not done yet"}`}
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs font-medium text-primary">
+                  {yearPlanned ? "Open" : "Start"}
+                </span>
+              </Link>
+            )}
           </div>
         )}
 

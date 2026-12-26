@@ -193,6 +193,24 @@ export default function GoalsPage() {
               </span>
             </Link>
 
+            <Link
+              to="/year"
+              data-testid="goals-year-plan"
+              className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">
+                  Yearly planning
+                </span>
+                <span className="block break-words text-xs text-muted-foreground">
+                  Once a year, in late December
+                </span>
+              </span>
+              <span className="shrink-0 text-xs font-medium text-primary">
+                Open
+              </span>
+            </Link>
+
             {data && goals.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 No goals for {year} yet.
