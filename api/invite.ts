@@ -5,6 +5,7 @@ import { isFamilyMember } from "./lib/familyAuth.js";
 import pool from "./db.js";
 import { JWT_SECRET, APP_URL } from "./lib/config.js";
 import { sendInviteEmail, sendInviteAcceptedEmail } from "./lib/email.js";
+import { sameEmail } from "./lib/memberEmail.js";
 
 const router = Router();
 
@@ -339,12 +340,20 @@ router.get("/verify", async (req, res) => {
     );
 
     const memberResult = await pool.query(
-      "SELECT name, invite_status FROM family_members WHERE id = $1",
+      "SELECT name, email, invite_status FROM family_members WHERE id = $1",
       [payload.memberId],
     );
 
     if (memberResult.rows[0]?.invite_status === "accepted") {
       res.status(400).json({ error: "Invite already accepted" });
+      return;
+    }
+
+    // The address was corrected after this link was made: the link is for
+    // the old address and must not be used.
+    const invited = memberResult.rows[0];
+    if (invited && !sameEmail(invited.email, payload.email)) {
+      res.status(400).json({ error: "This invite link is no longer valid" });
       return;
     }
 

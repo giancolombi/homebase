@@ -564,6 +564,17 @@ export const family = {
     });
   },
 
+  /** Set the address an adult is invited at. Only until they join. */
+  async setMemberEmail(
+    memberId: string,
+    email: string,
+  ): Promise<{ id: string; email: string }> {
+    return request<{ id: string; email: string }>(
+      `/api/family/members/${memberId}/email`,
+      { method: "PUT", body: JSON.stringify({ email }) },
+    );
+  },
+
   async removeMember(memberId: string): Promise<{ ok: true }> {
     return request<{ ok: true }>(`/api/family/members/${memberId}`, {
       method: "DELETE",
