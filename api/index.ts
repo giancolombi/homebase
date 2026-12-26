@@ -24,6 +24,7 @@ import goalsRouter from "./goals.js";
 import moneyDatesRouter from "./moneyDates.js";
 import remindersRouter, { startReminders } from "./reminders.js";
 import exportRouter from "./export.js";
+import annualPlansRouter from "./annualPlans.js";
 import weeklySyncRouter from "./weeklySync.js";
 import { aasaHandler } from "./lib/aasa.js";
 
@@ -94,6 +95,7 @@ app.use("/api/goals", goalsRouter);
 app.use("/api/money-dates", moneyDatesRouter);
 app.use("/api/reminders", remindersRouter);
 app.use("/api/export", exportRouter);
+app.use("/api/annual-plans", annualPlansRouter);
 app.use("/api/weekly-sync", weeklySyncRouter);
 
 // Apple App Site Association — enables iOS Universal Links to open the

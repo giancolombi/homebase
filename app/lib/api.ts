@@ -14,6 +14,7 @@ import type {
   QuarterlyReview,
 } from "@/types/goal";
 import type { MoneyDate, MoneyNumbers } from "@/types/moneyDate";
+import type { AnnualPlan } from "@/types/annualPlan";
 import type { MyReminders, ReminderSettings } from "@/types/reminder";
 import type { ServerCopy } from "@/lib/exportFile";
 import type { WeeklySync } from "@/types/weeklySync";
@@ -1147,6 +1148,21 @@ export const moneyDates = {
     return request<MoneyDate>(`/api/money-dates/${month}`, {
       method: "PUT",
       body: JSON.stringify({ familyId, notes, numbers }),
+    });
+  },
+};
+
+export const annualPlans = {
+  list(familyId: string): Promise<{ plans: AnnualPlan[] }> {
+    return request<{ plans: AnnualPlan[] }>(
+      `/api/annual-plans?${qs({ familyId })}`,
+    );
+  },
+  /** Mark a year planned, or change its notes. */
+  save(familyId: string, year: number, notes: string): Promise<AnnualPlan> {
+    return request<AnnualPlan>(`/api/annual-plans/${year}`, {
+      method: "PUT",
+      body: JSON.stringify({ familyId, notes }),
     });
   },
 };

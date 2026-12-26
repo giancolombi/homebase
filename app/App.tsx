@@ -20,6 +20,7 @@ import AreasPage from "@/pages/AreasPage";
 import GoalsPage from "@/pages/GoalsPage";
 import MoneyDatePage from "@/pages/MoneyDatePage";
 import ReviewPage from "@/pages/ReviewPage";
+import YearPage from "@/pages/YearPage";
 import SyncPage from "@/pages/SyncPage";
 import WorkPage from "@/pages/WorkPage";
 import CalendarPage from "@/pages/CalendarPage";
@@ -169,6 +170,14 @@ function AppRoutes() {
           element={
             <AppLayout>
               <ReviewPage />
+            </AppLayout>
+          }
+        />
+        <Route
+          path="/year"
+          element={
+            <AppLayout>
+              <YearPage />
             </AppLayout>
           }
         />
