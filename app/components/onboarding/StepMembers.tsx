@@ -94,7 +94,7 @@ export default function StepMembers({
                 <p className="text-sm font-medium text-foreground truncate">
                   {m.name}
                 </p>
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                <Badge variant="secondary" className="text-xs px-1.5 py-0">
                   You
                 </Badge>
               </div>
@@ -129,7 +129,7 @@ export default function StepMembers({
                   {m.role === "adult" && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0 gap-0.5"
+                      className="text-xs px-1.5 py-0 gap-0.5"
                     >
                       <Mail className="h-2.5 w-2.5" /> Invite pending
                     </Badge>
@@ -137,7 +137,7 @@ export default function StepMembers({
                   {m.role === "child" && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0 gap-0.5"
+                      className="text-xs px-1.5 py-0 gap-0.5"
                     >
                       <Shield className="h-2.5 w-2.5" /> Managed
                     </Badge>
@@ -196,13 +196,13 @@ export default function StepMembers({
             </Button>
           </div>
           {role === "adult" && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               After setup, send each adult their invite from Settings so they
               can sign in and connect their own calendars.
             </p>
           )}
           {role === "child" && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Children's profiles are managed by you — you can add their
               calendars and activities.
             </p>

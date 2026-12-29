@@ -122,7 +122,7 @@ export default function StepCalendarConnect({
                   {p.name}
                 </span>
                 {apiConn?.externalEmail && (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {apiConn.externalEmail}
                   </p>
                 )}
@@ -151,7 +151,7 @@ export default function StepCalendarConnect({
               ) : null}
             </Tile>
             {apiConn?.syncError && (
-              <p className="text-[11px] text-destructive px-2.5">
+              <p className="text-xs text-destructive px-2.5">
                 Sync error: {apiConn.syncError}
               </p>
             )}

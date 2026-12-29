@@ -256,14 +256,14 @@ export default function MealsPage() {
                   <p className="text-sm md:text-base font-semibold text-foreground truncate">
                     {r.title}
                   </p>
-                  <div className="flex items-center gap-2 text-[10px] md:text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     {r.prepTime && <span>⏱ {r.prepTime}m prep</span>}
                     {r.servings && <span>👥 {r.servings}</span>}
                   </div>
                   <div className="flex gap-1 pt-1">
                     <button
                       onClick={() => deleteRecipe(r.id)}
-                      className="text-[10px] md:text-xs text-destructive hover:underline"
+                      className="text-xs text-destructive hover:underline"
                     >
                       Delete
                     </button>

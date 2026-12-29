@@ -69,23 +69,23 @@ export default function FoodLabRecipeCard({
         </p>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             {recipe.cuisine}
           </Badge>
           {recipe.freezerFriendly && (
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary" className="text-xs">
               Freezer OK
             </Badge>
           )}
           <Badge
             variant={version === "veg" ? "default" : "outline"}
-            className="text-[10px]"
+            className="text-xs"
           >
             {version === "veg" ? "Veg" : "Meat"}
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {recipe.prepTime && <span>Prep: {recipe.prepTime}</span>}
           {recipe.cookTime && <span>Cook: {recipe.cookTime}</span>}
         </div>
@@ -100,7 +100,7 @@ export default function FoodLabRecipeCard({
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 px-2 text-[10px]"
+              className="h-11 px-3 text-xs"
               onClick={() => setExpanded(!expanded)}
             >
               {expanded ? (
@@ -112,7 +112,7 @@ export default function FoodLabRecipeCard({
             <Button
               size="sm"
               variant="outline"
-              className="h-6 px-2 text-[10px]"
+              className="h-11 px-3 text-xs"
               onClick={() => {
                 if (currentMember) {
                   importFoodlabToMeals(recipe, currentMember.id);
@@ -141,7 +141,7 @@ export default function FoodLabRecipeCard({
                   <li key={i}>- {ing}</li>
                 ))}
                 {recipe.sharedBase.length > 8 && (
-                  <li className="text-[10px]">
+                  <li className="text-xs">
                     +{recipe.sharedBase.length - 8} more...
                   </li>
                 )}
@@ -160,7 +160,7 @@ export default function FoodLabRecipeCard({
                 href={recipe.sourceUrls[0]}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
               >
                 <ExternalLink className="h-2.5 w-2.5" /> Source
               </a>

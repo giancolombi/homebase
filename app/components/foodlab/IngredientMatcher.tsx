@@ -65,7 +65,7 @@ export default function IngredientMatcher() {
             <Badge
               key={ing}
               variant="secondary"
-              className="text-[10px] cursor-pointer"
+              className="text-xs cursor-pointer"
               onClick={() => removeIngredient(ing)}
             >
               {ing} <X className="h-2.5 w-2.5 ml-1" />
@@ -87,7 +87,7 @@ export default function IngredientMatcher() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 px-2 text-[10px]"
+                    className="h-11 px-3 text-xs"
                     onClick={() => {
                       if (currentUserId) {
                         importFoodlabToMeals(recipe, currentUserId);
@@ -97,10 +97,10 @@ export default function IngredientMatcher() {
                     <Import className="h-3 w-3 mr-1" /> Add
                   </Button>
                 </div>
-                <Badge variant="outline" className="text-[10px]">
+                <Badge variant="outline" className="text-xs">
                   {recipe.cuisine}
                 </Badge>
-                <div className="text-[10px] text-muted-foreground">
+                <div className="text-xs text-muted-foreground">
                   <span className="text-green-600">
                     {matched.length} matched
                   </span>
@@ -111,7 +111,7 @@ export default function IngredientMatcher() {
                   )}
                 </div>
                 {missing.length > 0 && (
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Need: {missing.slice(0, 3).join(", ")}
                     {missing.length > 3 && ` +${missing.length - 3} more`}
                   </p>
