@@ -351,6 +351,74 @@ test.describe("Finance", () => {
 
   // Regression: "Investments or retirement" spilled out of its button, because
   // every button forced its label onto one line at a fixed height.
+  test("a bank's sync problem is said in plain words", async ({ page }) => {
+    await signUpAndOnboard(page);
+    const signIn =
+      "The bank is asking you to sign in again. Connect this bank again to keep it up to date.";
+    const bankDown =
+      "The bank is not answering right now. Press refresh later.";
+    let problem = signIn;
+    await page.route("**/api/plaid/items?*", (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: "item-e2e-1",
+            institutionId: "ins_e2e",
+            institutionName: "E2E Bank",
+            lastSyncedAt: null,
+            syncError: problem,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      }),
+    );
+    await page.route("**/api/plaid/sync/item-e2e-1", (route) => {
+      problem = bankDown;
+      return route.fulfill({ status: 500, json: { error: bankDown } });
+    });
+
+    const dialog = page.getByRole("dialog");
+    const shown = dialog.getByTestId("bank-sync-problem");
+    for (const width of [390, 320]) {
+      problem = signIn;
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/finance");
+      await page.getByRole("button", { name: /Manage Accounts/ }).click();
+      await expect(shown).toHaveText(signIn);
+      // All of it shows: wrapped onto more lines, never cut off.
+      await page.addStyleTag({
+        content: "*{font-family:Verdana,sans-serif !important}",
+      });
+      expect(
+        await shown.evaluate((el) => el.scrollWidth - el.clientWidth),
+        `the sentence is cut off at ${width}px`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        await shown.evaluate((el) => getComputedStyle(el).textOverflow),
+      ).not.toBe("ellipsis");
+      // The dialog slides in: measure it once it has come to rest.
+      await expect
+        .poll(async () => (await dialog.boundingBox())!.x)
+        .toBeGreaterThanOrEqual(0);
+      const box = (await dialog.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+
+      for (const name of ["Refresh E2E Bank", "Unlink E2E Bank"]) {
+        const button = (await dialog
+          .getByRole("button", { name })
+          .boundingBox())!;
+        expect(button.height, name).toBeGreaterThanOrEqual(44);
+        expect(button.width, name).toBeGreaterThanOrEqual(44);
+      }
+    }
+
+    // A refresh that fails says why, and the row follows.
+    await dialog.getByRole("button", { name: "Refresh E2E Bank" }).click();
+    await expect(page.getByText("Sync failed", { exact: true })).toBeVisible();
+    await expect(shown).toHaveText(bankDown);
+    await expect(page.getByText(/status code|[A-Z]{3,}_[A-Z]/)).toHaveCount(0);
+  });
+
   test("button labels stay inside their buttons", async ({ page }) => {
     await signUpAndOnboard(page);
     // The close button's only text is for screen readers.

@@ -154,9 +154,13 @@ export function ManageBankAccountsDialog() {
     try {
       setSyncingItemId(itemId);
       const result = await plaid.sync(familyId, itemId);
+      const { added, modified, removed } = result;
       toast({
         title: "Synced",
-        description: `+${result.added} / ~${result.modified} / −${result.removed} transactions`,
+        description:
+          added + modified + removed === 0
+            ? "Nothing new since last time."
+            : `${added} new, ${modified} changed, ${removed} removed`,
       });
       await pullAllData(familyId, (patch) => useFamilyStore.setState(patch));
       await refreshPlaidItems();
@@ -166,6 +170,8 @@ export function ManageBankAccountsDialog() {
         description: (err as Error).message,
         variant: "destructive",
       });
+      // The bank's row says what went wrong; show it without a reopen.
+      await refreshPlaidItems();
     } finally {
       setSyncingItemId(null);
     }
@@ -245,7 +251,10 @@ export function ManageBankAccountsDialog() {
                           : "Not synced yet"}
                       </p>
                       {item.syncError && (
-                        <p className="text-xs text-destructive truncate">
+                        <p
+                          data-testid="bank-sync-problem"
+                          className="break-words text-xs text-destructive"
+                        >
                           {item.syncError}
                         </p>
                       )}
@@ -254,8 +263,9 @@ export function ManageBankAccountsDialog() {
                       <button
                         onClick={() => handleSync(item.id)}
                         disabled={syncingItemId === item.id}
-                        className="p-1.5 hover:bg-muted rounded-lg transition-colors disabled:opacity-50"
+                        className="flex h-11 w-11 items-center justify-center hover:bg-muted rounded-lg transition-colors disabled:opacity-50"
                         title="Sync transactions"
+                        aria-label={`Refresh ${item.institutionName ?? "this bank"}`}
                       >
                         <RefreshCw
                           className={`h-4 w-4 ${syncingItemId === item.id ? "animate-spin" : ""}`}
@@ -263,8 +273,9 @@ export function ManageBankAccountsDialog() {
                       </button>
                       <button
                         onClick={() => handleUnlink(item.id)}
-                        className="p-1.5 hover:bg-destructive/10 rounded-lg transition-colors"
+                        className="flex h-11 w-11 items-center justify-center hover:bg-destructive/10 rounded-lg transition-colors"
                         title="Unlink bank"
+                        aria-label={`Unlink ${item.institutionName ?? "this bank"}`}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </button>
