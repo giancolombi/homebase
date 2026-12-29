@@ -609,16 +609,22 @@ export interface TaskResponse {
   status: "todo" | "in-progress" | "done";
   assignedTo: string[];
   createdAt: string;
+  /** Kept by the server as a task is marked done; never sent to it. */
+  completedAt: string | null;
+  completedBy: string | null;
 }
+
+/** What the family can set on a task. */
+type TaskFields = Omit<
+  TaskResponse,
+  "id" | "createdAt" | "completedAt" | "completedBy"
+>;
 
 export const tasks = {
   list(familyId: string): Promise<TaskResponse[]> {
     return request<TaskResponse[]>(`/api/tasks?${qs({ familyId })}`);
   },
-  create(
-    familyId: string,
-    task: Omit<TaskResponse, "id" | "createdAt">,
-  ): Promise<TaskResponse> {
+  create(familyId: string, task: TaskFields): Promise<TaskResponse> {
     return request<TaskResponse>(`/api/tasks`, {
       method: "POST",
       body: JSON.stringify({ ...task, familyId }),
@@ -627,7 +633,7 @@ export const tasks = {
   update(
     familyId: string,
     id: string,
-    updates: Partial<TaskResponse>,
+    updates: Partial<TaskFields>,
   ): Promise<TaskResponse> {
     return request<TaskResponse>(`/api/tasks/${id}`, {
       method: "PUT",

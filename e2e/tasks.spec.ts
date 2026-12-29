@@ -220,3 +220,183 @@ test.describe("Tasks", () => {
     ).toBeVisible();
   });
 });
+
+// Who finished a task, and when.
+
+/** Who is signed in, for talking to the server directly. */
+async function session(page: Page) {
+  const me = await page.evaluate(() => {
+    const store = JSON.parse(
+      localStorage.getItem("homebase-family-data")!,
+    ).state;
+    return {
+      token: localStorage.getItem("homebase-auth-token")!,
+      familyId: store.familyId as string,
+      memberId: store.currentUserId as string,
+    };
+  });
+  return { ...me, headers: { Authorization: `Bearer ${me.token}` } };
+}
+
+type Me = Awaited<ReturnType<typeof session>>;
+
+interface ServerTask {
+  id: string;
+  title: string;
+  status: string;
+  completedAt: string | null;
+  completedBy: string | null;
+}
+
+const tasksOf = async (page: Page, me: Me) =>
+  (await (
+    await page.request.get(`/api/tasks?familyId=${me.familyId}`, {
+      headers: me.headers,
+    })
+  ).json()) as ServerTask[];
+
+const putTask = (page: Page, me: Me, id: string, data: object) =>
+  page.request.put(`/api/tasks/${id}`, {
+    headers: me.headers,
+    data: { familyId: me.familyId, ...data },
+  });
+
+const postTask = (page: Page, me: Me, data: object) =>
+  page.request.post("/api/tasks", {
+    headers: me.headers,
+    data: { familyId: me.familyId, ...data },
+  });
+
+/** Tick or untick the only task on the page and wait for the server. */
+async function tick(page: Page) {
+  await Promise.all([
+    page.waitForResponse(
+      (r) => isTaskRequest(r.url()) && r.request().method() === "PUT" && r.ok(),
+    ),
+    page.getByRole("checkbox").click(),
+  ]);
+}
+
+test.describe("Who finished a task", () => {
+  test("finishing a task records who and when", async ({ page }) => {
+    await signUpAndOnboard(page);
+    const me = await session(page);
+    await page.goto("/tasks");
+    await addTask(page, "Book the plumber");
+    const doneBy = page.getByTestId("task-done-by");
+    await expect(doneBy).toHaveCount(0);
+
+    const before = Date.now();
+    await tick(page);
+    await expect(doneBy).toHaveText("Done by you today");
+
+    const [kept] = await tasksOf(page, me);
+    expect(kept).toMatchObject({ status: "done", completedBy: me.memberId });
+    const at = new Date(kept.completedAt!).getTime();
+    expect(at).toBeGreaterThan(before - 60_000);
+    expect(at).toBeLessThan(Date.now() + 60_000);
+
+    await reloadTasks(page);
+    await expect(doneBy).toHaveText("Done by you today");
+
+    // On a narrow phone the line stays on the screen.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.addStyleTag({
+      content: "*{font-family:Verdana,sans-serif !important}",
+    });
+    const box = (await doneBy.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Other changes keep who and when; a browser cannot set them.
+    expect(
+      (await putTask(page, me, kept.id, { title: "Book a plumber" })).ok(),
+    ).toBe(true);
+    expect((await putTask(page, me, kept.id, { status: "done" })).ok()).toBe(
+      true,
+    );
+    expect(
+      (
+        await putTask(page, me, kept.id, {
+          completedAt: "2020-01-01T00:00:00Z",
+          completedBy: "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b",
+        })
+      ).ok(),
+    ).toBe(true);
+    const [after] = await tasksOf(page, me);
+    expect(after).toMatchObject({
+      title: "Book a plumber",
+      completedAt: kept.completedAt,
+      completedBy: me.memberId,
+    });
+
+    await tick(page);
+    await expect(doneBy).toHaveCount(0);
+    const [reopened] = await tasksOf(page, me);
+    expect(reopened).toMatchObject({
+      status: "todo",
+      completedAt: null,
+      completedBy: null,
+    });
+  });
+
+  test("a task added already done is stamped too", async ({ page }) => {
+    await signUpAndOnboard(page);
+    const me = await session(page);
+    expect(
+      (
+        await postTask(page, me, { title: "Order nappies", status: "done" })
+      ).status(),
+    ).toBe(201);
+    expect(
+      (await postTask(page, me, { title: "Call the school" })).status(),
+    ).toBe(201);
+    const kept = await tasksOf(page, me);
+    const byTitle = (title: string) => kept.find((t) => t.title === title)!;
+    expect(byTitle("Order nappies").completedBy).toBe(me.memberId);
+    expect(byTitle("Order nappies").completedAt).not.toBeNull();
+    expect(byTitle("Call the school")).toMatchObject({
+      completedAt: null,
+      completedBy: null,
+    });
+
+    await page.goto("/tasks");
+    await reloadTasks(page);
+    await expect(page.getByTestId("task-done-by")).toHaveText([
+      "Done by you today",
+    ]);
+  });
+
+  test("the weekly sync lists what was finished, under who finished it", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    const me = await session(page);
+    expect(
+      (await postTask(page, me, { title: "Call the school" })).status(),
+    ).toBe(201);
+    await page.goto("/tasks");
+    await reloadTasks(page);
+    await page.goto("/sync");
+    await expect(page.getByTestId("sync-step-5")).toBeVisible();
+    await expect(page.getByTestId("sync-tasks-finished")).toHaveCount(0);
+
+    for (const title of ["Pay the water bill", "Book the plumber"])
+      expect(
+        (await postTask(page, me, { title, status: "done" })).status(),
+      ).toBe(201);
+    await page.goto("/tasks");
+    await reloadTasks(page);
+    await page.goto("/sync");
+    const finished = page.getByTestId("sync-tasks-finished");
+    await expect(finished).toContainText("Finished in the last 7 days");
+    await expect(finished.getByRole("listitem")).toHaveCount(1);
+    await expect(finished.getByRole("listitem")).toContainText("You");
+    await expect(finished).toContainText("Pay the water bill");
+    await expect(finished).toContainText("Book the plumber");
+    await expect(finished).not.toContainText("Call the school");
+    // Titles only: nothing is counted or scored.
+    await expect(finished.getByRole("listitem")).not.toContainText(/\d/);
+  });
+});

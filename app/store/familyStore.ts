@@ -22,6 +22,7 @@ import type {
 import { DEFAULT_DIETARY_RESTRICTIONS } from "@/types/foodlab";
 import { foodlabToHomebaseRecipe } from "@/lib/foodlabParser";
 import { push } from "@/lib/sync";
+import { stampDone } from "@/lib/tasksDone";
 
 const initialState: FamilyData = {
   familyId: null,
@@ -219,8 +220,15 @@ export const useFamilyStore = create<FamilyStore>()(
       },
 
       updateTask: (id, updates) => {
+        // Marking done shows who and when at once; the server keeps its own.
+        const shown = stampDone(
+          get().tasks.find((t) => t.id === id),
+          updates,
+          get().currentUserId,
+          new Date().toISOString(),
+        );
         set((s) => ({
-          tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...updates } : t)),
+          tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...shown } : t)),
         }));
         push.task.update(get().familyId, id, updates);
       },

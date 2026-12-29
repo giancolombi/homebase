@@ -60,6 +60,10 @@ export interface Task {
   recurrence: Recurrence;
   status: TaskStatus;
   createdAt: string;
+  /** When it was marked done. Empty for a task finished before this was kept. */
+  completedAt?: string;
+  /** The member who marked it done. */
+  completedBy?: string;
 }
 
 export interface Recipe {

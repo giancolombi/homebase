@@ -26,11 +26,18 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import AddTaskDialog from "@/components/tasks/AddTaskDialog";
+import { doneLine } from "@/lib/tasksDone";
 import type { Task } from "@/types/family";
 
 export default function TasksPage() {
-  const { tasks, taskCategories, members, updateTask, addTaskCategory } =
-    useFamilyStore();
+  const {
+    tasks,
+    taskCategories,
+    members,
+    currentUserId,
+    updateTask,
+    addTaskCategory,
+  } = useFamilyStore();
   const [showAdd, setShowAdd] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [filterMember, setFilterMember] = useState("all");
@@ -181,6 +188,16 @@ export default function TasksPage() {
               // a task due today is not overdue until tomorrow.
               const dueDay = task.deadline?.slice(0, 10);
               const isOverdue = !!dueDay && dueDay < today && !isDone;
+              const doneBy = doneLine(
+                task,
+                (id) =>
+                  members
+                    .find((m) => m.id === id)
+                    ?.name.trim()
+                    .split(/\s+/)[0] ?? null,
+                currentUserId,
+                today,
+              );
               return (
                 <div
                   key={task.id}
@@ -221,6 +238,14 @@ export default function TasksPage() {
                       {task.recurrence !== "none" && (
                         <span className="text-[10px] md:text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                           🔄 {task.recurrence}
+                        </span>
+                      )}
+                      {doneBy && (
+                        <span
+                          data-testid="task-done-by"
+                          className="break-words text-xs text-muted-foreground"
+                        >
+                          {doneBy}
                         </span>
                       )}
                     </div>
