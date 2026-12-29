@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { labelsOutsideTheirControl, signUpAndOnboard } from "./helpers";
+import { LINK_PROBLEMS } from "../api/lib/plaidSync";
 
 // Maps to scenarios in specs/features/finance.feature.
 //
@@ -417,6 +418,48 @@ test.describe("Finance", () => {
     await expect(page.getByText("Sync failed", { exact: true })).toBeVisible();
     await expect(shown).toHaveText(bankDown);
     await expect(page.getByText(/status code|[A-Z]{3,}_[A-Z]/)).toHaveCount(0);
+  });
+
+  // Regression: a bank that could not be connected showed the HTTP client's
+  // own text ("Request failed with status code 400").
+  test("a bank that cannot be connected says why in plain words", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    const me = await page.evaluate(() => ({
+      token: localStorage.getItem("homebase-auth-token")!,
+      familyId: JSON.parse(localStorage.getItem("homebase-family-data")!).state
+        .familyId as string,
+    }));
+
+    // The server itself, with a link that was never real. Whatever stops it
+    // here (no keys, a refused link, no network), the answer is one of the
+    // plain sentences.
+    const answer = await page.request.post("/api/plaid/exchange", {
+      headers: { Authorization: `Bearer ${me.token}` },
+      data: { familyId: me.familyId, publicToken: "public-e2e-not-real" },
+    });
+    expect(answer.status()).toBe(500);
+    const { error } = (await answer.json()) as { error: string };
+    expect(Object.values(LINK_PROBLEMS)).toContain(error);
+
+    // And the screen shows the sentence it is given, then offers another try.
+    await page.route("**/api/plaid/link-token", (route) =>
+      route.fulfill({ status: 500, json: { error: LINK_PROBLEMS.bankDown } }),
+    );
+    await page.goto("/finance");
+    await page.getByRole("button", { name: /Manage Accounts/ }).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Bank Account Connections",
+    });
+    await dialog.getByRole("button", { name: /Connect a bank/ }).click();
+    await expect(
+      page.getByText("Could not start bank link", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(LINK_PROBLEMS.bankDown, { exact: true }),
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
   });
 
   test("button labels stay inside their buttons", async ({ page }) => {

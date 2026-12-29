@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LINK_PROBLEMS,
+  linkProblem,
   MAX_RESTARTS,
   MUTATION,
   oneAtATime,
   plaidErrorCode,
+  PlaidNotSetUp,
   pullAll,
   safePlaidError,
   SYNC_PROBLEMS,
@@ -291,6 +294,87 @@ describe("a sync problem in plain words", () => {
     for (const text of shown) {
       expect(Object.values(SYNC_PROBLEMS)).toContain(text);
       expect(text).not.toMatch(/status code|[A-Z]{3,}_|secret|access-token/);
+    }
+  });
+});
+
+describe("linkProblem", () => {
+  const typed = (type: string, code: string) =>
+    Object.assign(new Error("Request failed with status code 400"), {
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: { error_type: type, error_code: code, error_message: "raw" },
+      },
+    });
+
+  it("says so when this server has no usable keys", () => {
+    expect(
+      linkProblem(new PlaidNotSetUp("Plaid is not configured. Set X and Y.")),
+    ).toBe(LINK_PROBLEMS.notSetUp);
+    for (const code of ["INVALID_API_KEYS", "UNAUTHORIZED_ENVIRONMENT"])
+      expect(linkProblem(typed("INVALID_INPUT", code))).toBe(
+        LINK_PROBLEMS.notSetUp,
+      );
+  });
+
+  it("asks to start again when the link ran out", () => {
+    for (const code of ["INVALID_PUBLIC_TOKEN", "INVALID_LINK_TOKEN"])
+      expect(linkProblem(typed("INVALID_INPUT", code))).toBe(
+        LINK_PROBLEMS.ranOut,
+      );
+  });
+
+  it("asks to wait after too many tries", () => {
+    expect(linkProblem(typed("RATE_LIMIT_EXCEEDED", "ANYTHING"))).toBe(
+      LINK_PROBLEMS.busy,
+    );
+    expect(linkProblem(plaidError("ADDITION_LIMIT"))).toBe(LINK_PROBLEMS.other);
+    expect(linkProblem(plaidError("ITEM_GET_RATE_LIMIT"))).toBe(
+      LINK_PROBLEMS.busy,
+    );
+  });
+
+  it("says the bank is not answering", () => {
+    expect(linkProblem(typed("INSTITUTION_ERROR", "ANYTHING"))).toBe(
+      LINK_PROBLEMS.bankDown,
+    );
+    expect(linkProblem(plaidError("INSTITUTION_DOWN"))).toBe(
+      LINK_PROBLEMS.bankDown,
+    );
+  });
+
+  it("says the service could not be reached", () => {
+    expect(linkProblem(typed("API_ERROR", "INTERNAL_SERVER_ERROR"))).toBe(
+      LINK_PROBLEMS.unreachable,
+    );
+    const timeout = Object.assign(new Error("timeout of 30000ms exceeded"), {
+      isAxiosError: true,
+      code: "ECONNABORTED",
+    });
+    expect(linkProblem(timeout)).toBe(LINK_PROBLEMS.unreachable);
+  });
+
+  it("falls back to one plain sentence for anything else", () => {
+    expect(linkProblem(new Error("relation does not exist"))).toBe(
+      LINK_PROBLEMS.other,
+    );
+    expect(linkProblem(new Error("Plaid is not configured."))).toBe(
+      LINK_PROBLEMS.other,
+    );
+    expect(linkProblem(undefined)).toBe(LINK_PROBLEMS.other);
+  });
+
+  it("never passes on Plaid's wording, a code or the request", () => {
+    const shown = [
+      new PlaidNotSetUp("Plaid is not configured. Set PLAID_CLIENT_ID."),
+      typed("INVALID_INPUT", "INVALID_PUBLIC_TOKEN"),
+      plaidError("INSTITUTION_DOWN"),
+      new Error("Request failed with status code 400"),
+    ].map(linkProblem);
+    for (const text of shown) {
+      expect(Object.values(LINK_PROBLEMS)).toContain(text);
+      expect(text).not.toMatch(/plaid|token|status code|[A-Z]{2,}_|secret/i);
     }
   });
 });

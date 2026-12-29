@@ -105,6 +105,62 @@ export function syncProblem(err: unknown): string {
   return SYNC_PROBLEMS.other;
 }
 
+/** Thrown when this server holds no usable Plaid keys. */
+export class PlaidNotSetUp extends Error {}
+
+/** Plaid's codes for "our own keys or account are not right". */
+const NOT_SET_UP = new Set([
+  "INVALID_API_KEYS",
+  "UNAUTHORIZED_ENVIRONMENT",
+  "UNAUTHORIZED_ROUTE_ACCESS",
+  "INVALID_PRODUCT",
+]);
+
+/** Plaid's codes for "the link was open too long, or was used already". */
+const RAN_OUT = new Set(["INVALID_PUBLIC_TOKEN", "INVALID_LINK_TOKEN"]);
+
+export const LINK_PROBLEMS = {
+  notSetUp: "Connecting banks is not set up on this Homebase yet.",
+  ranOut:
+    "That took too long and the connection ran out. Start connecting the bank again.",
+  busy: "Too many tries in a short time. Wait a few minutes, then try again.",
+  bankDown: "The bank is not answering right now. Try again later.",
+  unreachable: "The bank service could not be reached. Try again later.",
+  other: "The bank could not be connected. Try again later.",
+};
+
+/**
+ * Why connecting a bank failed, as a sentence for the family: what happened
+ * and what to do. Plaid's own wording and codes go to the log, not to the
+ * screen.
+ */
+export function linkProblem(err: unknown): string {
+  if (err instanceof PlaidNotSetUp) return LINK_PROBLEMS.notSetUp;
+  const code = plaidErrorCode(err);
+  const type = plaidErrorType(err);
+  if (code && NOT_SET_UP.has(code)) return LINK_PROBLEMS.notSetUp;
+  if (code && RAN_OUT.has(code)) return LINK_PROBLEMS.ranOut;
+  if (
+    type === "RATE_LIMIT_EXCEEDED" ||
+    (code !== null && code.includes("RATE_LIMIT"))
+  )
+    return LINK_PROBLEMS.busy;
+  if (
+    type === "INSTITUTION_ERROR" ||
+    (code?.startsWith("INSTITUTION_") ?? false)
+  )
+    return LINK_PROBLEMS.bankDown;
+  const answered =
+    !!err &&
+    typeof err === "object" &&
+    !!(err as { response?: unknown }).response;
+  const isRequest =
+    !!err && typeof err === "object" && "isAxiosError" in (err as object);
+  if (type === "API_ERROR" || (isRequest && !answered))
+    return LINK_PROBLEMS.unreachable;
+  return LINK_PROBLEMS.other;
+}
+
 /**
  * What is safe to write to the log about a failed Plaid call.
  *
