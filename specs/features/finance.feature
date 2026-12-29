@@ -72,6 +72,12 @@ Feature: Finance — accounts, transactions, Plaid
     Then the message says why in the same plain words
     And the row shows the new reason without the dialog being reopened
 
+  Scenario: A bank that cannot be connected says why in plain words
+    When connecting a bank fails
+    Then the message says what happened and what to do, in a full sentence
+    And it holds none of Plaid's wording, codes or the request
+    And Manage Accounts comes back, ready for another try
+
   Scenario: A failed pull is logged without secrets
     When a pull from Plaid fails
     Then the log has Plaid's own answer

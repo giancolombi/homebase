@@ -12,7 +12,6 @@ import { monthKey, monthlyBalancesUpsertSql } from "./lib/monthlyBalances.js";
 import pool from "./db.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
 import { encrypt, decrypt } from "./lib/encryption.js";
-import { errorMessage } from "./lib/errors.js";
 import {
   hasLiabilityAccounts,
   hasTransactionAccounts,
@@ -22,8 +21,10 @@ import {
   splitAlreadyConnected,
 } from "./lib/plaidProducts.js";
 import {
+  linkProblem,
   oneAtATime,
   PAGE_SIZE,
+  PlaidNotSetUp,
   pullAll,
   safePlaidError,
   syncProblem,
@@ -56,12 +57,12 @@ function getClient(): PlaidApi {
     "sandbox") as keyof typeof PlaidEnvironments;
 
   if (!clientId || !secret) {
-    throw new Error(
+    throw new PlaidNotSetUp(
       "Plaid is not configured. Set PLAID_CLIENT_ID and PLAID_SECRET.",
     );
   }
   if (!(envName in PlaidEnvironments)) {
-    throw new Error(
+    throw new PlaidNotSetUp(
       `Invalid PLAID_ENV "${envName}". Must be sandbox, development, or production.`,
     );
   }
@@ -138,9 +139,7 @@ router.post(
       });
     } catch (err) {
       console.error("Plaid link-token error:", plaidErrorPayload(err));
-      res
-        .status(500)
-        .json({ error: errorMessage(err, "Failed to create link token") });
+      res.status(500).json({ error: linkProblem(err) });
     }
   },
 );
@@ -191,7 +190,14 @@ router.post(
       return;
     }
 
-    const client = getClient();
+    let client: PlaidApi;
+    try {
+      client = getClient();
+    } catch (err) {
+      console.error("Plaid exchange error:", plaidErrorPayload(err));
+      res.status(500).json({ error: linkProblem(err) });
+      return;
+    }
     const db = await pool.connect();
     try {
       const exchange = await client.itemPublicTokenExchange({
@@ -324,9 +330,7 @@ router.post(
     } catch (err) {
       await db.query("ROLLBACK").catch(() => {});
       console.error("Plaid exchange error:", plaidErrorPayload(err));
-      res
-        .status(500)
-        .json({ error: errorMessage(err, "Failed to exchange public token") });
+      res.status(500).json({ error: linkProblem(err) });
     } finally {
       db.release();
     }
