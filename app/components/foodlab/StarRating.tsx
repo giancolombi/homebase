@@ -19,11 +19,16 @@ export default function StarRating({
   const starSize = size === "sm" ? "h-3 w-3" : "h-4 w-4";
 
   return (
-    <div className="flex gap-0.5">
+    <div
+      role="group"
+      aria-label={rating ? `Rated ${rating} of 5` : "Not rated yet"}
+      className="flex gap-0.5"
+    >
       {[1, 2, 3, 4, 5].map((star) => (
         <button
           key={star}
           type="button"
+          aria-label={star === 1 ? "1 star" : `${star} stars`}
           disabled={readonly}
           onClick={() => onRate?.(star)}
           onMouseEnter={() => !readonly && setHover(star)}

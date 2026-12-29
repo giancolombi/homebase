@@ -63,6 +63,39 @@ Feature: FoodLab integration
     Then high-rated recipes are weighted more heavily
     (ranking is computed from `foodlabRatings`)
 
+  # ---- Shared between phones ---------------------------------------------
+  # Food restrictions and ratings used to be kept in one browser each. The
+  # family's records hold them now, so both phones show the same ones.
+
+  Scenario: A food restriction and a rating set on one phone show on another
+    Given Alex turns on "No meat (vegetarian)" for themself on one phone
+    And rates a recipe 4 stars there
+    When Alex opens Homebase on another phone
+    Then "No meat (vegetarian)" is on for Alex there too
+    And the recipe shows 4 stars
+
+  Scenario: What a phone already held is kept when sharing starts
+    Given a phone holds "No soy", "no cilantro" and a 5-star rating from before sharing
+    And the other phone has already shared "No dairy" for the same person
+    When that phone next opens Homebase
+    Then the family's records hold "No soy", "No dairy" and "no cilantro" for that person
+    And the 5-star rating is in the family's records
+    And opening Homebase again does not add the rating a second time
+
+  Scenario: After sharing has started the family's records are what counts
+    Given a phone has already sent the food settings it held
+    And "No soy" is then turned off on the other phone
+    When the first phone opens Homebase again
+    Then "No soy" is off there too
+    And it is not turned back on in the family's records
+
+  Scenario: Food settings stay inside the family
+    Given someone who is not in the family
+    When they ask for the family's food settings, or try to change them
+    Then they are refused
+    And a person from another family cannot be given restrictions here
+    And a rating that names a person from another family is kept without a name
+
   # ---- Import to library -------------------------------------------------
 
   Scenario: Import a FoodLab recipe to my library

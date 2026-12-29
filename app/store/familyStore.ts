@@ -23,6 +23,7 @@ import { DEFAULT_DIETARY_RESTRICTIONS } from "@/types/foodlab";
 import { foodlabToHomebaseRecipe } from "@/lib/foodlabParser";
 import { push } from "@/lib/sync";
 import { stampDone } from "@/lib/tasksDone";
+import { withIds } from "@/lib/foodPrefs";
 
 const initialState: FamilyData = {
   familyId: null,
@@ -45,6 +46,7 @@ const initialState: FamilyData = {
   foodlabRatings: [] as FoodLabRating[],
   memberDietary: {} as MemberDietaryMap,
   foodlabLastSynced: null as string | null,
+  foodPrefsShared: false,
 };
 
 interface FamilyStore extends FamilyData {
@@ -353,13 +355,18 @@ export const useFamilyStore = create<FamilyStore>()(
       // FoodLab actions
       setFoodlabRecipes: (recipes) => set({ foodlabRecipes: recipes }),
 
-      addFoodlabRating: (rating) =>
-        set((s) => ({ foodlabRatings: [...s.foodlabRatings, rating] })),
+      addFoodlabRating: (rating) => {
+        const [kept] = withIds([rating]);
+        set((s) => ({ foodlabRatings: [...s.foodlabRatings, kept] }));
+        push.food.addRating(get().familyId, kept);
+      },
 
-      setMemberDietary: (memberId, restrictions) =>
+      setMemberDietary: (memberId, restrictions) => {
         set((s) => ({
           memberDietary: { ...s.memberDietary, [memberId]: restrictions },
-        })),
+        }));
+        push.food.saveDietary(get().familyId, memberId, restrictions);
+      },
 
       setFoodlabLastSynced: (date) => set({ foodlabLastSynced: date }),
 

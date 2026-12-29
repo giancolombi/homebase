@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { auth, setOnUnauthorized, type AuthUser } from "@/lib/api";
-import { pullAllData } from "@/lib/sync";
+import { pullAllData, shareFoodPrefs } from "@/lib/sync";
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -97,10 +97,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (user.familyId) {
         store.setFamilyId(user.familyId);
+        const familyId = user.familyId;
         pullAllData(
-          user.familyId,
+          familyId,
           (patch) => useFamilyStore.setState(patch),
           user.email,
+        ).then(() =>
+          shareFoodPrefs(
+            familyId,
+            () => useFamilyStore.getState(),
+            (patch) => useFamilyStore.setState(patch),
+          ),
         );
       }
 

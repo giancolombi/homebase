@@ -801,6 +801,45 @@ export interface TransactionResponse {
   pending?: boolean;
 }
 
+export interface FoodRatingResponse {
+  id: string;
+  dish: string;
+  rating: number;
+  version: "veg" | "meat";
+  memberId: string | null;
+  notes: string;
+  date: string;
+}
+
+type DietaryMap = Record<string, import("@/types/foodlab").DietaryRestrictions>;
+
+/** Each person's food restrictions and the family's recipe ratings. */
+export const food = {
+  get(
+    familyId: string,
+  ): Promise<{ dietary: DietaryMap; ratings: FoodRatingResponse[] }> {
+    return request(`/api/food?${qs({ familyId })}`);
+  },
+  saveDietary(
+    familyId: string,
+    dietary: DietaryMap,
+  ): Promise<{ dietary: DietaryMap }> {
+    return request(`/api/food/dietary`, {
+      method: "PUT",
+      body: JSON.stringify({ familyId, dietary }),
+    });
+  },
+  addRatings(
+    familyId: string,
+    ratings: import("@/types/foodlab").FoodLabRating[],
+  ): Promise<{ ratings: FoodRatingResponse[] }> {
+    return request(`/api/food/ratings`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, ratings }),
+    });
+  },
+};
+
 export const finance = {
   listAccounts(familyId: string): Promise<BankAccountResponse[]> {
     return request<BankAccountResponse[]>(

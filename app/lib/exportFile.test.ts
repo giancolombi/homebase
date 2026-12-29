@@ -41,6 +41,24 @@ describe("buildFile", () => {
     expect(file.thisDevice.note).toContain("only in the browser");
   });
 
+  it("does not repeat food settings the family already shares", () => {
+    const shared: ServerCopy = {
+      ...copy,
+      data: {
+        ...copy.data,
+        member_dietary: [{ member_id: "m1", restrictions: { noSoy: true } }],
+        recipe_ratings: [{ id: "a", dish: "stew", rating: 4 }],
+      },
+    };
+    const file = buildFile(shared, {
+      memberDietary: { m1: { noSoy: true }, m2: { noNuts: true } },
+      foodlabRatings: [{ id: "a", dish: "stew", rating: 4 }, { rating: 2 }],
+    });
+    expect(file.thisDevice.memberDietary).toEqual({ m2: { noNuts: true } });
+    expect(file.thisDevice.foodlabRatings).toEqual([{ rating: 2 }]);
+    expect(recordCount(file)).toBe(copy.records + 2);
+  });
+
   it("copes with a browser that holds nothing", () => {
     const file = buildFile(copy, {
       memberDietary: undefined as never,
