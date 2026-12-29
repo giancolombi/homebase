@@ -418,7 +418,7 @@ function DayView({
             data-testid={`hour-label-${h}`}
             className="h-16 md:h-20 flex items-start justify-end pr-2 pt-0.5"
           >
-            <span className="text-[10px] md:text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {h === 0
                 ? "12a"
                 : h < 12
@@ -546,7 +546,7 @@ function DayView({
                           <span className="font-semibold text-foreground">
                             {event.title}
                           </span>{" "}
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {timeLabel}
                           </span>
                         </p>
@@ -555,7 +555,7 @@ function DayView({
                           <p className="truncate text-xs leading-4 font-semibold text-foreground">
                             {event.title}
                           </p>
-                          <p className="truncate text-[11px] leading-4 text-muted-foreground">
+                          <p className="truncate text-xs leading-4 text-muted-foreground">
                             {timeLabel}
                           </p>
                         </>
@@ -597,7 +597,7 @@ function WeekView({
                 MEMBER_COLORS[m.colorIndex],
               )}
             />
-            <span className="text-[10px] md:text-sm text-muted-foreground">
+            <span className="text-xs md:text-sm text-muted-foreground">
               {m.name.split(" ")[0]}
             </span>
           </div>
@@ -629,7 +629,7 @@ function WeekView({
               </span>
             </div>
             {dayEvts.length === 0 ? (
-              <p className="text-[10px] md:text-sm text-muted-foreground ml-10 md:ml-14">
+              <p className="text-xs md:text-sm text-muted-foreground ml-10 md:ml-14">
                 No events
               </p>
             ) : (
@@ -654,7 +654,7 @@ function WeekView({
                       <p className="text-xs md:text-sm font-medium text-foreground truncate">
                         {e.title}
                       </p>
-                      <p className="text-[10px] md:text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {isAllDayEvent(e)
                           ? "All day"
                           : `${e.startTime}–${e.endTime}`}

@@ -415,7 +415,7 @@ export default function FinancePage() {
                             <span className="text-foreground font-medium">
                               {moneyExact(Math.abs(tx.amount))}
                             </span>
-                            <span className="text-[10px] md:text-xs text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                               {format(parseDay(tx.date), "MMM d")}
                             </span>
                           </div>

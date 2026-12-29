@@ -135,7 +135,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <p className="truncate text-base font-semibold tracking-tight text-foreground">
               {familyName || "Homebase"}
             </p>
-            <p className="truncate text-[11px] text-muted-foreground">
+            <p className="truncate text-xs text-muted-foreground">
               Your family's command center
             </p>
           </div>

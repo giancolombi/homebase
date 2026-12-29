@@ -118,7 +118,7 @@ export function AppleConnectDialog({
               onChange={(e) => setAppPassword(e.target.value)}
               required
             />
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Generate one at{" "}
               <a
                 href="https://account.apple.com/account/manage"

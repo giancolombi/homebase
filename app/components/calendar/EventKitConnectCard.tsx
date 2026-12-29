@@ -26,7 +26,7 @@ export default function EventKitConnectCard() {
           <p className="text-sm font-semibold text-foreground">
             {granted ? "Synced from your iPhone" : "Use my iPhone's Calendar"}
           </p>
-          <p className="text-[11px] text-muted-foreground leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {granted
               ? "Homebase reads the calendars you've already added in iOS Settings — iCloud, Google, Outlook, Exchange, anything else."
               : "Skip OAuth and CalDAV passwords. Homebase reads your iPhone's Calendar app directly with one permission tap."}
@@ -45,7 +45,7 @@ export default function EventKitConnectCard() {
                 : "Ready"}
           </span>
           {ek.lastSyncedAt && (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               · {formatDistanceToNow(ek.lastSyncedAt, { addSuffix: true })}
             </span>
           )}
@@ -77,9 +77,7 @@ export default function EventKitConnectCard() {
       )}
 
       {ek.error && (
-        <p className="text-[11px] text-destructive leading-relaxed">
-          {ek.error}
-        </p>
+        <p className="text-xs text-destructive leading-relaxed">{ek.error}</p>
       )}
     </div>
   );

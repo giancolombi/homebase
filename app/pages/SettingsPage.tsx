@@ -220,10 +220,7 @@ export default function SettingsPage() {
                     <p className="text-sm font-medium text-foreground">
                       {currentUser.name}
                     </p>
-                    <Badge
-                      variant="secondary"
-                      className="text-[10px] px-1.5 py-0"
-                    >
+                    <Badge variant="secondary" className="text-xs px-1.5 py-0">
                       You
                     </Badge>
                   </div>
@@ -271,14 +268,14 @@ export default function SettingsPage() {
                       {memberIsAdmin && (
                         <Badge
                           variant="secondary"
-                          className="text-[10px] px-1.5 py-0 gap-0.5"
+                          className="text-xs px-1.5 py-0 gap-0.5"
                         >
                           <ShieldCheck className="h-2.5 w-2.5" /> Admin
                         </Badge>
                       )}
                       <Badge
                         variant="outline"
-                        className="text-[10px] px-1.5 py-0 gap-0.5"
+                        className="text-xs px-1.5 py-0 gap-0.5"
                       >
                         <Mail className="h-2.5 w-2.5" />{" "}
                         {memberInviteStatus === "accepted"
@@ -387,7 +384,7 @@ export default function SettingsPage() {
                     </p>
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0 gap-0.5"
+                      className="text-xs px-1.5 py-0 gap-0.5"
                     >
                       <Shield className="h-2.5 w-2.5" /> Managed
                     </Badge>
@@ -449,12 +446,12 @@ export default function SettingsPage() {
                           {p.shortName}
                         </span>
                         {apiConn?.externalEmail && (
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {apiConn.externalEmail}
                           </p>
                         )}
                         {paused && (
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             Paused — your iPhone Calendar is providing this
                           </p>
                         )}
@@ -497,7 +494,7 @@ export default function SettingsPage() {
                       )}
                     </Tile>
                     {apiConn?.syncError && (
-                      <p className="text-[11px] text-destructive px-2.5">
+                      <p className="text-xs text-destructive px-2.5">
                         Sync error: {apiConn.syncError}
                       </p>
                     )}
@@ -539,7 +536,7 @@ export default function SettingsPage() {
                         {hasHomebase && <Check className="h-3 w-3" />}
                       </div>
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Events are managed by you directly in Homebase. Optionally
                       link an external calendar:
                     </p>

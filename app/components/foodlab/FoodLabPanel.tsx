@@ -157,7 +157,7 @@ export default function FoodLabPanel() {
       </div>
 
       {foodlabLastSynced && (
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {foodlabRecipes.length} recipes from FoodLab. Last synced:{" "}
           {foodlabLastSynced}
         </p>

@@ -117,7 +117,7 @@ export default function TasksPage() {
                     {taskCategories.map((c) => (
                       <span
                         key={c.id}
-                        className="text-[10px] bg-muted px-2 py-0.5 rounded-full text-muted-foreground"
+                        className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground"
                       >
                         {c.name}
                       </span>
@@ -224,7 +224,7 @@ export default function TasksPage() {
                       {dueDay && (
                         <span
                           className={cn(
-                            "text-[10px] md:text-xs flex items-center gap-0.5",
+                            "text-xs flex items-center gap-0.5",
                             isOverdue
                               ? "text-destructive"
                               : "text-muted-foreground",
@@ -236,7 +236,7 @@ export default function TasksPage() {
                         </span>
                       )}
                       {task.recurrence !== "none" && (
-                        <span className="text-[10px] md:text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                        <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                           🔄 {task.recurrence}
                         </span>
                       )}
