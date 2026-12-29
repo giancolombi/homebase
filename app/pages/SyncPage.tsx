@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAreas } from "@/hooks/use-areas";
+import { awayBetween, awayText } from "@/lib/helpAway";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
 import { useToast } from "@/hooks/use-toast";
 import { useWeeklySyncActions, useWeeklySyncs } from "@/hooks/use-weekly-sync";
@@ -184,6 +185,7 @@ export default function SyncPage() {
   const noDinner = dinnerGaps(plans);
   const { overdue, unowned } = tasksToTalkAbout(tasks, today);
   const gaps = areaGaps(areas ?? []);
+  const helpAway = awayBetween(areas ?? [], today, twoWeeksEnd);
   const { thisWeek, last } = thisAndLast(syncs ?? [], today);
 
   // The notes box shows what was saved for this week until it is typed in.
@@ -508,6 +510,36 @@ export default function SyncPage() {
                         </p>
                       )}
                     </>
+                  )}
+                  {helpAway.length > 0 && (
+                    <div data-testid="sync-help-away" className="pt-2">
+                      <p className="text-xs font-semibold text-muted-foreground">
+                        Help away in the next two weeks
+                      </p>
+                      <ul className="divide-y divide-border">
+                        {helpAway.map(({ area, away, covered }) => (
+                          <li key={away.id} className="py-2">
+                            <span className="block break-words text-sm font-medium text-foreground">
+                              {area.name}: {area.helper}
+                            </span>
+                            <span className="block break-words text-xs text-muted-foreground">
+                              {awayText(away, today)}
+                            </span>
+                            {!covered && (
+                              <span className="flex items-start gap-1 pt-0.5 text-xs text-destructive">
+                                <TriangleAlert
+                                  aria-hidden
+                                  className="mt-0.5 h-3 w-3 shrink-0"
+                                />
+                                <span className="min-w-0 break-words">
+                                  No cover plan yet
+                                </span>
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </div>
               </Step>

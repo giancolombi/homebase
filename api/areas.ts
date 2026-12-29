@@ -2,12 +2,15 @@ import { Router, type Response } from "express";
 import { requireAuth, type AuthRequest } from "./auth.js";
 import pool from "./db.js";
 import { checkArea, type AreaInput } from "./lib/areas.js";
+import { dateOnly } from "./lib/dates.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
+import { checkAway, MAX_PER_AREA } from "./lib/helpAway.js";
 import { isId } from "./lib/workSchedule.js";
 
 // Who owns what at home: each area has one owner, a written "good enough"
-// standard, who else helps, and who covers when the owner is away. Any adult
-// in the family can add or change any area.
+// standard, who else helps, and who covers when the owner is away. An area
+// also keeps the days its usual help is away. Any adult in the family can add
+// or change any area.
 
 const router = Router();
 
@@ -26,7 +29,20 @@ interface AreaRow {
   cover_note: string;
 }
 
-const toArea = (r: AreaRow) => ({
+interface AwayRow {
+  id: string;
+  area_id: string;
+  starts_on: Date | string;
+  ends_on: Date | string;
+}
+
+const toAway = (r: AwayRow) => ({
+  id: r.id,
+  startsOn: dateOnly(r.starts_on),
+  endsOn: dateOnly(r.ends_on),
+});
+
+const toArea = (r: AreaRow, away: AwayRow[] = []) => ({
   id: r.id,
   name: r.name,
   ownerId: r.owner_member_id,
@@ -34,7 +50,19 @@ const toArea = (r: AreaRow) => ({
   helper: r.helper,
   coverId: r.cover_member_id,
   coverNote: r.cover_note,
+  away: away.filter((a) => a.area_id === r.id).map(toAway),
 });
+
+/** The days the usual help is away, soonest first. */
+async function awayOf(familyId: string, areaId?: string) {
+  const r = await pool.query(
+    `SELECT id, area_id, starts_on, ends_on FROM help_away
+     WHERE family_id = $1 AND ($2::uuid IS NULL OR area_id = $2)
+     ORDER BY starts_on, ends_on, id`,
+    [familyId, areaId ?? null],
+  );
+  return r.rows as AwayRow[];
+}
 
 /** Owners and covers are the family's adults. */
 async function areAdultsOf(area: AreaInput, familyId: string) {
@@ -61,7 +89,8 @@ router.get("/", async (req: AuthRequest, res: Response) => {
        WHERE family_id = $1 ORDER BY lower(name)`,
       [familyId],
     );
-    res.json({ areas: r.rows.map(toArea) });
+    const away = await awayOf(familyId);
+    res.json({ areas: r.rows.map((row: AreaRow) => toArea(row, away)) });
   } catch (err) {
     console.error("Read areas error:", err);
     res.status(500).json({ error: "Failed to load the areas" });
@@ -154,7 +183,7 @@ router.put("/:id", async (req: AuthRequest, res: Response) => {
       res.status(404).json({ error: "That area no longer exists" });
       return;
     }
-    res.json(toArea(r.rows[0]));
+    res.json(toArea(r.rows[0], await awayOf(familyId, req.params.id)));
   } catch (err) {
     if (isDuplicate(err)) {
       res
@@ -184,6 +213,76 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
   } catch (err) {
     console.error("Remove area error:", err);
     res.status(500).json({ error: "Failed to remove the area" });
+  }
+});
+
+// POST /api/areas/:id/away  { familyId, startsOn, endsOn }
+// Days the area's usual help is away, so cover can be planned ahead.
+router.post("/:id/away", async (req: AuthRequest, res: Response) => {
+  const familyId = await resolveFamilyId(req, res);
+  if (!familyId) return;
+  const checked = checkAway(req.body);
+  if (!checked.ok) {
+    res.status(400).json({ error: checked.error });
+    return;
+  }
+  if (!isId(req.params.id)) {
+    res.status(404).json({ error: "That area no longer exists" });
+    return;
+  }
+  try {
+    const area = await pool.query(
+      `SELECT id FROM areas WHERE id = $1 AND family_id = $2`,
+      [req.params.id, familyId],
+    );
+    if (area.rows.length === 0) {
+      res.status(404).json({ error: "That area no longer exists" });
+      return;
+    }
+    const kept = await awayOf(familyId, req.params.id);
+    if (kept.length >= MAX_PER_AREA) {
+      res.status(400).json({
+        error: "That is a lot of time away for one area. Remove one first",
+      });
+      return;
+    }
+    const r = await pool.query(
+      `INSERT INTO help_away (family_id, area_id, starts_on, ends_on, created_by)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, area_id, starts_on, ends_on`,
+      [
+        familyId,
+        req.params.id,
+        checked.value.startsOn,
+        checked.value.endsOn,
+        req.user!.id,
+      ],
+    );
+    res.status(201).json(toAway(r.rows[0]));
+  } catch (err) {
+    console.error("Add time away error:", err);
+    res.status(500).json({ error: "Failed to save the time away" });
+  }
+});
+
+// DELETE /api/areas/:id/away/:awayId?familyId=...
+router.delete("/:id/away/:awayId", async (req: AuthRequest, res: Response) => {
+  const familyId = await resolveFamilyId(req, res);
+  if (!familyId) return;
+  if (!isId(req.params.id) || !isId(req.params.awayId)) {
+    res.status(400).json({ error: "Unknown time away" });
+    return;
+  }
+  try {
+    await pool.query(
+      `DELETE FROM help_away
+       WHERE id = $1 AND area_id = $2 AND family_id = $3`,
+      [req.params.awayId, req.params.id, familyId],
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Remove time away error:", err);
+    res.status(500).json({ error: "Failed to remove the time away" });
   }
 });
 

@@ -1,4 +1,4 @@
-import type { Area, AreaDraft } from "@/types/area";
+import type { Area, AreaDraft, HelpAway } from "@/types/area";
 import type { Capture, CaptureKind } from "@/types/capture";
 import type {
   Contribution,
@@ -1022,6 +1022,23 @@ export const areas = {
   },
   remove(familyId: string, id: string): Promise<void> {
     return request(`/api/areas/${id}?${qs({ familyId })}`, {
+      method: "DELETE",
+    });
+  },
+  /** Days the area's usual help is away. */
+  addAway(
+    familyId: string,
+    areaId: string,
+    startsOn: string,
+    endsOn: string,
+  ): Promise<HelpAway> {
+    return request<HelpAway>(`/api/areas/${areaId}/away`, {
+      method: "POST",
+      body: JSON.stringify({ familyId, startsOn, endsOn }),
+    });
+  },
+  removeAway(familyId: string, areaId: string, awayId: string): Promise<void> {
+    return request(`/api/areas/${areaId}/away/${awayId}?${qs({ familyId })}`, {
       method: "DELETE",
     });
   },

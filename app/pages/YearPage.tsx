@@ -26,6 +26,7 @@ import {
   stillOpen,
 } from "@/lib/annualPlan";
 import { areasWithout } from "@/lib/goals";
+import { awayBetween, awayDays } from "@/lib/helpAway";
 import { lastFullMonth, monthName } from "@/lib/moneyDate";
 import { REMINDERS, whenText } from "@/lib/reminders";
 import type { Goal } from "@/types/goal";
@@ -140,6 +141,8 @@ export default function YearPage() {
   const open = stillOpen(lastYear?.goals ?? [], thisYear?.goals ?? []);
   const gaps = areasWithout(thisYear?.goals ?? []);
   const helped = leaningOnHelp(areas ?? []);
+  // Time away that is still ahead, up to the end of the year being planned.
+  const helpAway = awayBetween(areas ?? [], today, `${year}-12-31`);
   const moneyMonth = lastFullMonth(today);
   const moneyDone = moneyDates?.some((d) => d.month === moneyMonth);
 
@@ -320,8 +323,19 @@ export default function YearPage() {
                       ))}
                     </ul>
                   )}
+                  {helpAway.length > 0 && (
+                    <ul data-testid="year-help-away" className="space-y-1">
+                      {helpAway.map(({ area, away, covered }) => (
+                        <li key={away.id} className={LINE_CLASS}>
+                          {area.name}: help away {awayDays(away, today)}
+                          {!covered && " · no cover plan yet"}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <p className={NOTE_CLASS}>
-                    Plan cover for the weeks your usual help is away.
+                    Plan cover for the weeks your usual help is away. Add the
+                    dates on each area.
                   </p>
                   <Link to="/areas" className={LINK_CLASS}>
                     Open who owns what

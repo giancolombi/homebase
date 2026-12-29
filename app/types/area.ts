@@ -1,6 +1,15 @@
 // Who owns what at home. An area has one owner, a written "good enough"
 // standard, who else helps, and who covers when the owner is away.
 
+/** Days an area's usual help is away. */
+export interface HelpAway {
+  id: string;
+  /** The first day away, YYYY-MM-DD. */
+  startsOn: string;
+  /** The last day away, YYYY-MM-DD. */
+  endsOn: string;
+}
+
 export interface Area {
   id: string;
   name: string;
@@ -14,6 +23,8 @@ export interface Area {
   coverId: string | null;
   /** What to do when the usual help is away. */
   coverNote: string;
+  /** When the usual help is away. Kept by the server, apart from the form. */
+  away?: HelpAway[];
 }
 
-export type AreaDraft = Omit<Area, "id">;
+export type AreaDraft = Omit<Area, "id" | "away">;

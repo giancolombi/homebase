@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Pencil, Plus } from "lucide-react";
+import { format } from "date-fns";
+import { ArrowLeft, Pencil, Plus, X } from "lucide-react";
 
 import { useFamilyStore } from "@/store/familyStore";
 import AreaDialog from "@/components/areas/AreaDialog";
+import HelpAwayDialog from "@/components/areas/HelpAwayDialog";
 import PageHeader from "@/components/layout/PageHeader";
 import {
   AlertDialog,
@@ -20,7 +22,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAreaActions, useAreas } from "@/hooks/use-areas";
 import { useToast } from "@/hooks/use-toast";
 import { byOwner, unusedStarters } from "@/lib/areas";
-import type { Area } from "@/types/area";
+import { awayDays, awayText, comingAway } from "@/lib/helpAway";
+import type { Area, HelpAway } from "@/types/area";
 
 const CARD_CLASS = "rounded-lg border border-border bg-card p-4";
 const HEADING_CLASS = "text-base font-semibold text-foreground";
@@ -46,6 +49,13 @@ export default function AreasPage() {
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<Area | null>(null);
   const [removing, setRemoving] = useState<Area | null>(null);
+  // Time away for an area's usual help: being added, or about to be removed.
+  const [awayFor, setAwayFor] = useState<Area | null>(null);
+  const [removingAway, setRemovingAway] = useState<{
+    area: Area;
+    away: HelpAway;
+  } | null>(null);
+  const today = format(new Date(), "yyyy-MM-dd");
 
   // The reader first, as on the work hours page.
   const adults = members
@@ -89,6 +99,23 @@ export default function AreasPage() {
       });
     }
     setRemoving(null);
+  };
+
+  const removeAway = async () => {
+    if (!removingAway) return;
+    try {
+      await actions.removeAway.mutateAsync({
+        areaId: removingAway.area.id,
+        awayId: removingAway.away.id,
+      });
+    } catch (e) {
+      toast({
+        variant: "destructive",
+        title: "Not removed",
+        description: e instanceof Error ? e.message : "Please try again.",
+      });
+    }
+    setRemovingAway(null);
   };
 
   return (
@@ -188,6 +215,41 @@ export default function AreasPage() {
                                     Cover: {cover ?? "no one yet"}
                                     {area.coverNote && ` · ${area.coverNote}`}
                                   </p>
+                                  {area.helper && (
+                                    <div data-testid="area-away">
+                                      <ul>
+                                        {comingAway(area, today).map((away) => (
+                                          <li
+                                            key={away.id}
+                                            className="flex items-center justify-between gap-2"
+                                          >
+                                            <span className="min-w-0 break-words text-xs font-medium text-foreground">
+                                              Help: {awayText(away, today)}
+                                            </span>
+                                            <Button
+                                              variant="ghost"
+                                              size="icon"
+                                              className="h-11 w-11 shrink-0"
+                                              aria-label={`Remove time away ${awayDays(away, today)} from ${area.name}`}
+                                              onClick={() =>
+                                                setRemovingAway({ area, away })
+                                              }
+                                            >
+                                              <X className="h-4 w-4 text-muted-foreground" />
+                                            </Button>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                      <Button
+                                        variant="link"
+                                        className="h-auto min-h-11 justify-start whitespace-normal px-0 text-left text-xs"
+                                        aria-label={`Add time away for ${area.name}`}
+                                        onClick={() => setAwayFor(area)}
+                                      >
+                                        Add when the help is away
+                                      </Button>
+                                    </div>
+                                  )}
                                 </div>
                                 <Button
                                   variant="ghost"
@@ -245,6 +307,37 @@ export default function AreasPage() {
         startName={adding ?? ""}
         onDelete={askToDelete}
       />
+
+      <HelpAwayDialog
+        area={awayFor}
+        onOpenChange={(open) => !open && setAwayFor(null)}
+        familyId={areasFamilyId}
+        today={today}
+      />
+
+      <AlertDialog
+        open={!!removingAway}
+        onOpenChange={(open) => !open && setRemovingAway(null)}
+      >
+        <AlertDialogContent className="max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this time away?</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {removingAway &&
+                `${removingAway.area.name}: ${awayDays(removingAway.away, today)}. The area and its cover plan stay as they are.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
+              onClick={removeAway}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={!!removing}
