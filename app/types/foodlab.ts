@@ -20,6 +20,8 @@ export interface FoodLabRecipe {
 }
 
 export interface FoodLabRating {
+  /** Made where the rating is given, so sending it twice adds it once. */
+  id?: string;
   dish: string; // slug
   rating: number; // 1-5
   version: "veg" | "meat";

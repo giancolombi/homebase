@@ -59,7 +59,7 @@ export default function FoodLabRecipeCard({
     )?.[1] || "🍽️";
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden" data-testid="foodlab-recipe-card">
       <div className="h-20 bg-muted flex items-center justify-center text-3xl">
         {emoji}
       </div>
@@ -90,7 +90,7 @@ export default function FoodLabRecipeCard({
           {recipe.cookTime && <span>Cook: {recipe.cookTime}</span>}
         </div>
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <StarRating
             rating={averageRating || 0}
             onRate={(r) => onRate(recipe.slug, r)}

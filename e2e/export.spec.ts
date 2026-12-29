@@ -129,7 +129,8 @@ test.describe("Our data stays ours", () => {
     const { file } = await download(page);
 
     expect(file.thisDevice.memberDietary).toEqual(dietary);
-    expect(file.thisDevice.foodlabRatings).toEqual(ratings);
+    // The browser gives each rating an id when it opens, so match the rest.
+    expect(file.thisDevice.foodlabRatings).toMatchObject(ratings);
     expect(file.thisDevice.note).toContain("only in the browser");
   });
 

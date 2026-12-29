@@ -3,7 +3,14 @@
 // mutations to the backend as fire-and-forget side effects.
 
 import { toast } from "@/hooks/use-toast";
-import { calendar, tasks, meals, finance, family } from "./api";
+import { calendar, tasks, meals, finance, family, food } from "./api";
+import {
+  dietaryToSend,
+  dietaryToShow,
+  ratingsToSend,
+  ratingsToShow,
+  withIds,
+} from "./foodPrefs";
 import type {
   TaskResponse,
   TaskCategoryResponse,
@@ -11,6 +18,7 @@ import type {
   MealPlanResponse,
   ShoppingItemResponse,
   BankAccountResponse,
+  FoodRatingResponse,
 } from "./api";
 import type {
   FamilyData,
@@ -25,6 +33,7 @@ import type {
   BankAccount,
   Transaction,
 } from "@/types/family";
+import type { DietaryRestrictions, FoodLabRating } from "@/types/foodlab";
 
 // Homebase events are pulled for this window around "now". Wide enough that
 // anything a family realistically plans is covered; synced external events
@@ -244,6 +253,68 @@ export async function pullAllData(
     apply(patch);
   } catch (err) {
     console.warn("Initial sync failed; continuing with local state:", err);
+  }
+}
+
+function toRating(r: FoodRatingResponse): FoodLabRating {
+  return {
+    id: r.id,
+    dish: r.dish,
+    rating: r.rating,
+    version: r.version,
+    memberId: r.memberId ?? undefined,
+    notes: r.notes,
+    date: r.date,
+  };
+}
+
+/**
+ * Food restrictions and recipe ratings used to live in one browser each. This
+ * sends what this browser holds that the family's copy does not, then shows
+ * the family's copy. Nothing this browser held is dropped: a restriction set
+ * on either phone stays on, and every rating is kept.
+ *
+ * If any step fails the browser keeps what it had and tries again next time.
+ */
+export async function shareFoodPrefs(
+  familyId: string,
+  read: () => Pick<
+    FamilyData,
+    "memberDietary" | "foodlabRatings" | "foodPrefsShared"
+  >,
+  apply: ApplyFn,
+): Promise<void> {
+  try {
+    const family = await food.get(familyId);
+
+    // Ids first and kept, so a send that is cut off can be repeated safely.
+    const mine = withIds(read().foodlabRatings);
+    apply({ foodlabRatings: mine });
+    const unsent = ratingsToSend(mine, family.ratings.map(toRating));
+    const ratings = unsent.length
+      ? (await food.addRatings(familyId, unsent)).ratings
+      : family.ratings;
+
+    const here = read();
+    const send = dietaryToSend(
+      here.memberDietary,
+      family.dietary,
+      here.foodPrefsShared,
+    );
+    const dietary = Object.keys(send).length
+      ? (await food.saveDietary(familyId, send)).dietary
+      : family.dietary;
+
+    apply({
+      foodlabRatings: ratingsToShow(
+        read().foodlabRatings,
+        ratings.map(toRating),
+      ),
+      memberDietary: dietaryToShow(read().memberDietary, dietary),
+      foodPrefsShared: true,
+    });
+  } catch (err) {
+    console.warn("Sync food settings failed; keeping what is here:", err);
   }
 }
 
@@ -486,6 +557,24 @@ export const push = {
       meals
         .toggleShopping(familyId, id, checked)
         .catch((e) => notSaved(e, "shopping.toggle"));
+    },
+  },
+  food: {
+    saveDietary: (
+      familyId: string | null,
+      memberId: string,
+      restrictions: DietaryRestrictions,
+    ) => {
+      if (!shouldSync(familyId)) return;
+      food
+        .saveDietary(familyId, { [memberId]: restrictions })
+        .catch((e) => notSaved(e, "food.saveDietary"));
+    },
+    addRating: (familyId: string | null, rating: FoodLabRating) => {
+      if (!shouldSync(familyId)) return;
+      food
+        .addRatings(familyId, [rating])
+        .catch((e) => notSaved(e, "food.addRating"));
     },
   },
   bankAccount: {

@@ -26,6 +26,12 @@ Feature: Our data stays ours
     Then the file holds them under "thisDevice"
     And it says they were kept only in this browser
 
+  Scenario: Food settings the family shares are not repeated
+    Given the family's records already hold a food restriction and a rating
+    When I download a copy from a browser that holds the same ones
+    Then they are in the family's records
+    And they are not repeated under "thisDevice"
+
   Scenario: Each adult takes their own copy
     Given Sam has turned on a reminder and added a goal
     And Alex has joined the family

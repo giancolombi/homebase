@@ -379,20 +379,22 @@ The Meals page includes a **FoodLab** tab that integrates with the [FoodLab reci
 
 ### Key Files
 
-| File                                           | Purpose                                                  |
-| ---------------------------------------------- | -------------------------------------------------------- |
-| `app/types/foodlab.ts`                         | Types: FoodLabRecipe, DietaryRestrictions, FoodLabRating |
-| `app/lib/foodlabParser.ts`                     | Parse FoodLab markdown recipes into structured data      |
-| `app/lib/foodlabSync.ts`                       | Fetch live recipes from the public FoodLab GitHub repo   |
-| `app/components/foodlab/FoodLabPanel.tsx`      | Main FoodLab UI (browse + ingredient matcher tabs)       |
-| `app/components/foodlab/FoodLabRecipeCard.tsx` | Recipe card with expand, rate, and import                |
-| `app/components/foodlab/StarRating.tsx`        | Interactive 1-5 star rating component                    |
-| `app/components/foodlab/DietaryEditor.tsx`     | Per-member dietary restriction editor dialog             |
-| `app/components/foodlab/IngredientMatcher.tsx` | "What can I make?" ingredient search                     |
+| File                                           | Purpose                                                    |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| `app/types/foodlab.ts`                         | Types: FoodLabRecipe, DietaryRestrictions, FoodLabRating   |
+| `app/lib/foodlabParser.ts`                     | Parse FoodLab markdown recipes into structured data        |
+| `app/lib/foodlabSync.ts`                       | Fetch live recipes from the public FoodLab GitHub repo     |
+| `app/components/foodlab/FoodLabPanel.tsx`      | Main FoodLab UI (browse + ingredient matcher tabs)         |
+| `app/components/foodlab/FoodLabRecipeCard.tsx` | Recipe card with expand, rate, and import                  |
+| `app/components/foodlab/StarRating.tsx`        | Interactive 1-5 star rating component                      |
+| `app/components/foodlab/DietaryEditor.tsx`     | Per-member dietary restriction editor dialog               |
+| `app/components/foodlab/IngredientMatcher.tsx` | "What can I make?" ingredient search                       |
+| `app/lib/foodPrefs.ts`                         | What a phone sends and shows once food settings are shared |
+| `api/food.ts`                                  | Food restrictions and recipe ratings kept for the family   |
 
 ### Dietary Restrictions
 
-Dietary restrictions are per family member (stored in `memberDietary` in the Zustand store). Each member can have:
+Dietary restrictions are per family member (`memberDietary` in the Zustand store, saved to the server through `/api/food` so every phone shows the same ones; recipe ratings are shared the same way). Each member can have:
 
 - Toggles: noMeat, noSoy, noDairy, noGluten, noNuts, noEggs, noFish, noPork
 - Custom free-form restrictions
