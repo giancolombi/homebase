@@ -142,6 +142,33 @@ async function anotherPhone(browser: Browser, email: string) {
   return { context, page };
 }
 
+test.describe("FoodLab recipe card", () => {
+  // Regression: taller buttons pushed "Add" past the edge of the card, where
+  // the card cut it off.
+  test("its buttons stay inside the card on a phone", async ({ page }) => {
+    await signUpAndOnboard(page);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await openFoodLab(page);
+      const card = page.getByTestId("foodlab-recipe-card");
+      const edge = (await card.boundingBox())!;
+      const buttons = card.getByRole("button");
+      const count = await buttons.count();
+      expect(count).toBeGreaterThanOrEqual(7);
+      for (let i = 0; i < count; i++) {
+        const box = (await buttons.nth(i).boundingBox())!;
+        const name =
+          (await buttons.nth(i).getAttribute("aria-label")) ??
+          (await buttons.nth(i).innerText());
+        expect(box.x, `${name} at ${width}px`).toBeGreaterThanOrEqual(edge.x);
+        expect(box.x + box.width, `${name} at ${width}px`).toBeLessThanOrEqual(
+          edge.x + edge.width + 0.5,
+        );
+      }
+    }
+  });
+});
+
 test.describe("Food settings shared between phones", () => {
   test("a food restriction and a rating set on one phone show on another", async ({
     page,

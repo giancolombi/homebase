@@ -25,6 +25,11 @@ Feature: FoodLab integration
     When the user types "chicken"
     Then matching recipes (any field containing "chicken") are listed
 
+  Scenario: A recipe card's buttons stay inside the card on a phone
+    Given a recipe is shown on a phone-sized screen
+    Then the stars, the "show more" arrow and "Add" are all inside the card
+    And nothing is cut off by the card's edge
+
   # ---- Ingredient matcher -------------------------------------------------
 
   Scenario: Match recipes to ingredients I have
