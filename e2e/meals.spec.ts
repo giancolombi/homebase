@@ -129,6 +129,61 @@ test.describe("Meals", () => {
     await expect(page.getByText("ground beef")).toBeVisible();
   });
 
+  // Regression: making the list again unticked everything already bought.
+  test("making the list again keeps what is already ticked", async ({
+    page,
+  }) => {
+    await signUpAndOnboard(page);
+    await page.goto("/meals");
+
+    const saved = (path: string, method: string) =>
+      page.waitForResponse(
+        (r) =>
+          r.url().includes(path) && r.request().method() === method && r.ok(),
+      );
+    const makeList = async () => {
+      await page.getByRole("tab", { name: "Weekly Plan" }).click();
+      await Promise.all([
+        saved("/api/meals/shopping", "PUT"),
+        page.getByRole("button", { name: /List/ }).first().click(),
+      ]);
+      await page.getByRole("tab", { name: "Shopping" }).click();
+    };
+
+    await page.getByRole("tab", { name: "Recipes" }).click();
+    await page.getByRole("button", { name: "Add Recipe" }).click();
+    await page.getByPlaceholder("Recipe name").fill("Tacos");
+    await page.getByPlaceholder("Amt").first().fill("500");
+    await page.getByPlaceholder("Unit").first().fill("g");
+    await page.getByPlaceholder("Ingredient").first().fill("ground beef");
+    await Promise.all([
+      saved("/api/meals/recipes", "POST"),
+      page.getByRole("button", { name: "Save Recipe" }).click(),
+    ]);
+    await page.getByRole("tab", { name: "Weekly Plan" }).click();
+    await Promise.all([
+      saved("/api/meals/plan", "POST"),
+      page.locator("select").first().selectOption({ label: "Tacos" }),
+    ]);
+
+    await makeList();
+    await expect(page.getByText("ground beef")).toBeVisible();
+    const tick = page.getByRole("checkbox");
+    await expect(tick).not.toBeChecked();
+    await Promise.all([saved("/api/meals/shopping/", "PATCH"), tick.click()]);
+    await expect(tick).toBeChecked();
+
+    await makeList();
+    await expect(page.getByText("ground beef")).toBeVisible();
+    await expect(tick).toBeChecked();
+
+    // The server has it too, not only this browser.
+    await Promise.all([saved("/api/meals/shopping?", "GET"), page.reload()]);
+    await page.getByRole("tab", { name: "Shopping" }).click();
+    await expect(page.getByText("ground beef")).toBeVisible();
+    await expect(tick).toBeChecked();
+  });
+
   test("empty Recipes tab shows the empty state", async ({ page }) => {
     await signUpAndOnboard(page);
     await page.goto("/meals");

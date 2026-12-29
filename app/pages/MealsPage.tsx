@@ -18,6 +18,7 @@ import AddRecipeDialog from "@/components/meals/AddRecipeDialog";
 import FoodLabPanel from "@/components/foodlab/FoodLabPanel";
 import type { MealType } from "@/types/family";
 import { generateId } from "@/lib/memberColors";
+import { keepTicks } from "@/lib/shopping";
 import { toast } from "@/hooks/use-toast";
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
@@ -111,7 +112,8 @@ export default function MealsPage() {
       });
       return;
     }
-    updateShoppingList(items);
+    // Making the list again keeps what is already ticked off.
+    updateShoppingList(keepTicks(items, shoppingList));
     setShowShopping(true);
   };
 

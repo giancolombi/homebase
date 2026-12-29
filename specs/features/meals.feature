@@ -83,6 +83,14 @@ Feature: Meals — recipes, weekly plan, shopping list
     Then `toggleShoppingItem` flips its `checked` state
     And `meals.toggleShopping` runs server-side
 
+  Scenario: Making the list again keeps what is already ticked
+    Given the shopping list was made from the week's plan
+    And someone ticked "ground beef" while shopping
+    When someone presses "List" again for the same week
+    Then "ground beef" is still ticked
+    And it is still ticked after a reload
+    And a line whose amount changed comes back unticked
+
   Scenario: Replace the entire shopping list
     When the user regenerates the list with a different week
     Then `meals.replaceShopping` is called with the new array
