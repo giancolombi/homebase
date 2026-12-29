@@ -204,6 +204,71 @@ test.describe("A copy of our data before any database change", () => {
     });
   });
 
+  // Regression: a change that failed because part of it already existed
+  // was recorded as applied, with none of it applied.
+  test("a change that half exists is stopped, not recorded as applied", async () => {
+    rmSync(join(dir, "009_blocked.sql"), { force: true });
+    writeFileSync(
+      join(dir, "010_half.sql"),
+      `CREATE TABLE public.fresh (id INT);
+       CREATE TABLE public.things (id INT);`,
+    );
+    const run = migrate(dir);
+    rmSync(join(dir, "010_half.sql"));
+
+    expect(run.status, run.out).not.toBe(0);
+    expect(run.out).toContain("Migration failed");
+    expect(run.out).toContain("010_half.sql was stopped");
+    await withDb(DB, async (db) => {
+      const made = await db.query(
+        `SELECT 1 FROM pg_tables
+         WHERE schemaname = 'public' AND tablename = 'fresh'`,
+      );
+      expect(made.rows).toHaveLength(0);
+      const recorded = await db.query(
+        `SELECT 1 FROM schema_migrations WHERE filename = '010_half.sql'`,
+      );
+      expect(recorded.rows).toHaveLength(0);
+      const thing = await db.query(`SELECT name FROM public.things`);
+      expect(thing.rows).toEqual([{ name: "changed" }]);
+    });
+  });
+
+  test("a database older than the record of changes is recorded, not changed again", async () => {
+    const old = `${DB}_old`;
+    const oldDir = mkdtempSync(join(tmpdir(), "hb-migrations-old-"));
+    await withDb("postgres", (db) => db.query(`CREATE DATABASE ${old}`));
+    try {
+      await withDb(old, async (db) => {
+        await db.query(
+          "CREATE TABLE public.things (id INT PRIMARY KEY, name TEXT)",
+        );
+        await db.query("INSERT INTO public.things VALUES (1, 'kept')");
+      });
+      writeFileSync(
+        join(oldDir, "001_first.sql"),
+        "CREATE TABLE public.things (id INT PRIMARY KEY, name TEXT);",
+      );
+      const run = migrate(oldDir, urlFor(old));
+
+      expect(run.status, run.out).toBe(0);
+      expect(run.out).toContain("0 applied, 0 skipped, 1 bootstrapped");
+      await withDb(old, async (db) => {
+        const kept = await db.query("SELECT * FROM public.things");
+        expect(kept.rows).toEqual([{ id: 1, name: "kept" }]);
+        const recorded = await db.query(
+          "SELECT filename FROM schema_migrations",
+        );
+        expect(recorded.rows).toEqual([{ filename: "001_first.sql" }]);
+      });
+    } finally {
+      rmSync(oldDir, { recursive: true, force: true });
+      await withDb("postgres", (db) =>
+        db.query(`DROP DATABASE IF EXISTS ${old} WITH (FORCE)`),
+      );
+    }
+  });
+
   test("the web service, with no database and no API code, still deploys", () => {
     // The same files the frontend image holds (see Dockerfile): scripts/ and
     // api/migrations/, and nothing else of the API. Kept inside the project

@@ -38,6 +38,21 @@ Feature: A copy of our data before any database change
     And the change is not applied
     And no new copy exists
 
+  Scenario: A change that half exists is stopped, not recorded as applied
+    Given a database whose changes are already recorded
+    And a waiting change that adds one new table and one that already exists
+    When it deploys
+    Then the deploy step fails and names the file
+    And nothing from that file was applied
+    And the file is not recorded as applied
+    And the data already there is untouched
+
+  Scenario: A database older than the record of changes is recorded, not changed again
+    Given a database that has tables but no record of changes yet
+    When a change that makes one of those tables is waiting
+    Then the step passes and records the change as already there
+    And the table and its rows are untouched
+
   Scenario: The web service has no database and nothing to copy
     Given the web service, which holds no database address
     And holds the migration runner but none of the API's code

@@ -9,6 +9,11 @@
 // without actually re-running. This lets us start tracking on a live DB
 // without re-creating tables that are already there.
 //
+// That holds only while nothing is recorded yet. Once a database is tracked,
+// "already exists" means a file collides with what is there: the file is
+// rolled back whole, so recording it would skip everything else in it for
+// good. The run stops instead, and the deploy with it.
+//
 // Before any new migration is applied, every table is copied into a spare
 // schema in the same database (see api/lib/migrationBackup.ts). If the copy
 // cannot be made, nothing is applied.
@@ -79,6 +84,8 @@ async function main() {
       "SELECT filename FROM schema_migrations",
     );
     const applied = new Set<string>(appliedRows.rows.map((r) => r.filename));
+    // Only a database with nothing recorded yet can be ahead of its record.
+    const bootstrapping = applied.size === 0;
 
     const pending = files.filter((f) => !applied.has(f));
     if (pending.length === 0) {
@@ -124,6 +131,11 @@ async function main() {
       } catch (err: unknown) {
         await client.query("ROLLBACK");
         const code = (err as { code?: string }).code;
+        if (code && ALREADY_EXISTS_CODES.has(code) && !bootstrapping) {
+          throw new Error(
+            `${file} was stopped: something it adds already exists (${code}: ${(err as Error).message}). Nothing from this file was applied, and it is not recorded as applied.`,
+          );
+        }
         if (code && ALREADY_EXISTS_CODES.has(code)) {
           console.log(
             `  schema already ahead (${code}) — marking ${file} as applied`,
