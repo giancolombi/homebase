@@ -60,6 +60,7 @@ export const SECTIONS: Section[] = [
   { table: "work_confirmations", scope: "family", order: "member_id" },
 
   { table: "areas", scope: "family", order: "created_at, id" },
+  { table: "help_away", scope: "family", order: "starts_on, id" },
   { table: "captures", scope: "family", order: "created_at, id" },
   { table: "contributions", scope: "family", order: "day, id" },
   { table: "contribution_trials", scope: "family", order: "family_id" },

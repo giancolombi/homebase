@@ -37,5 +37,16 @@ export function useAreaActions(familyId: string | null) {
     onSuccess: refresh,
   });
 
-  return { add, update, remove };
+  const addAway = useMutation({
+    mutationFn: (input: { areaId: string; startsOn: string; endsOn: string }) =>
+      areas.addAway(familyId!, input.areaId, input.startsOn, input.endsOn),
+    onSuccess: refresh,
+  });
+  const removeAway = useMutation({
+    mutationFn: (input: { areaId: string; awayId: string }) =>
+      areas.removeAway(familyId!, input.areaId, input.awayId),
+    onSuccess: refresh,
+  });
+
+  return { add, update, remove, addAway, removeAway };
 }
