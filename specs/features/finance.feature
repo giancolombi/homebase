@@ -61,6 +61,17 @@ Feature: Finance — accounts, transactions, Plaid
     When the server restarts
     Then that bank is pulled again without anyone pressing refresh
 
+  Scenario: A bank's sync problem is said in plain words
+    Given a linked bank whose last pull failed
+    When I open Manage Accounts
+    Then its row says what happened and what to do, in a full sentence
+    And the sentence is not cut off, also on a narrow phone
+    And it holds none of Plaid's wording, codes or the request
+    And the refresh and unlink buttons are named and at least 44 points tall
+    When I press refresh and the pull fails again
+    Then the message says why in the same plain words
+    And the row shows the new reason without the dialog being reopened
+
   Scenario: A failed pull is logged without secrets
     When a pull from Plaid fails
     Then the log has Plaid's own answer

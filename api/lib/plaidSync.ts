@@ -43,6 +43,68 @@ export function plaidErrorCode(err: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
+/** The kind of failure Plaid gave, if it gave one. */
+function plaidErrorType(err: unknown): string | null {
+  if (!err || typeof err !== "object") return null;
+  const data = (err as { response?: { data?: unknown } }).response?.data;
+  if (!data || typeof data !== "object") return null;
+  const type = (data as { error_type?: unknown }).error_type;
+  return typeof type === "string" ? type : null;
+}
+
+/** Plaid's codes for "the person has to sign in at the bank again". */
+const SIGN_IN_AGAIN = new Set([
+  "ITEM_LOGIN_REQUIRED",
+  "INVALID_CREDENTIALS",
+  "INVALID_MFA",
+  "ITEM_LOCKED",
+  "USER_SETUP_REQUIRED",
+  "INSUFFICIENT_CREDENTIALS",
+  "PASSWORD_RESET_REQUIRED",
+  "ACCESS_NOT_GRANTED",
+]);
+
+export const SYNC_PROBLEMS = {
+  signIn:
+    "The bank is asking you to sign in again. Connect this bank again to keep it up to date.",
+  loading:
+    "The bank's history is still loading. Press refresh in a few minutes.",
+  bankDown: "The bank is not answering right now. Press refresh later.",
+  unreachable: "The bank service could not be reached. Press refresh later.",
+  other: "This bank could not be updated. Press refresh later.",
+};
+
+/**
+ * Why a pull failed, as a sentence for the family: what happened and what to
+ * do. Plaid's own wording and codes go to the log, not to the screen.
+ */
+export function syncProblem(err: unknown): string {
+  const code = plaidErrorCode(err);
+  const type = plaidErrorType(err);
+  if (code && SIGN_IN_AGAIN.has(code)) return SYNC_PROBLEMS.signIn;
+  if (
+    code === MUTATION ||
+    code === "PRODUCT_NOT_READY" ||
+    type === "RATE_LIMIT_EXCEEDED" ||
+    (code !== null && code.includes("RATE_LIMIT"))
+  )
+    return SYNC_PROBLEMS.loading;
+  if (
+    type === "INSTITUTION_ERROR" ||
+    (code?.startsWith("INSTITUTION_") ?? false)
+  )
+    return SYNC_PROBLEMS.bankDown;
+  const answered =
+    !!err &&
+    typeof err === "object" &&
+    !!(err as { response?: unknown }).response;
+  const isRequest =
+    !!err && typeof err === "object" && "isAxiosError" in (err as object);
+  if (type === "API_ERROR" || (isRequest && !answered))
+    return SYNC_PROBLEMS.unreachable;
+  return SYNC_PROBLEMS.other;
+}
+
 /**
  * What is safe to write to the log about a failed Plaid call.
  *

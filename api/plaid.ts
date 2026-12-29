@@ -26,6 +26,7 @@ import {
   PAGE_SIZE,
   pullAll,
   safePlaidError,
+  syncProblem,
 } from "./lib/plaidSync.js";
 
 // Two years of history so the money dashboard can compare a period with the
@@ -362,7 +363,7 @@ router.post(
       res.json(counts);
     } catch (err) {
       console.error("Plaid sync error:", plaidErrorPayload(err));
-      res.status(500).json({ error: errorMessage(err, "Failed to sync") });
+      res.status(500).json({ error: syncProblem(err) });
     }
   },
 );
@@ -531,7 +532,8 @@ async function pullItemTransactions(
   } catch (err) {
     await pool.query(
       `UPDATE plaid_items SET sync_error = $2, updated_at = now() WHERE id = $1`,
-      [plaidItemDbId, errorMessage(err, "sync failed").slice(0, 500)],
+      // A sentence for the family. Plaid's own answer goes to the log.
+      [plaidItemDbId, syncProblem(err)],
     );
     throw err;
   }

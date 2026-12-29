@@ -7,7 +7,9 @@ import {
   plaidErrorCode,
   pullAll,
   safePlaidError,
+  SYNC_PROBLEMS,
   type SyncPage,
+  syncProblem,
 } from "./plaidSync";
 
 type Page = SyncPage<string, string>;
@@ -216,5 +218,79 @@ describe("what goes in the log", () => {
     expect(plaidErrorCode(plaidError("RATE_LIMIT"))).toBe("RATE_LIMIT");
     expect(plaidErrorCode(new Error("x"))).toBeNull();
     expect(plaidErrorCode(null)).toBeNull();
+  });
+});
+
+describe("a sync problem in plain words", () => {
+  const typed = (type: string, code: string) =>
+    Object.assign(new Error("Request failed with status code 400"), {
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: { error_type: type, error_code: code, error_message: "raw" },
+      },
+    });
+
+  it("asks for a new sign-in when the bank wants one", () => {
+    for (const code of [
+      "ITEM_LOGIN_REQUIRED",
+      "INVALID_CREDENTIALS",
+      "ITEM_LOCKED",
+      "PASSWORD_RESET_REQUIRED",
+    ])
+      expect(syncProblem(typed("ITEM_ERROR", code))).toBe(SYNC_PROBLEMS.signIn);
+  });
+
+  it("says the history is still loading", () => {
+    expect(syncProblem(plaidError(MUTATION))).toBe(SYNC_PROBLEMS.loading);
+    expect(syncProblem(typed("ITEM_ERROR", "PRODUCT_NOT_READY"))).toBe(
+      SYNC_PROBLEMS.loading,
+    );
+    expect(
+      syncProblem(typed("RATE_LIMIT_EXCEEDED", "TRANSACTIONS_SYNC_LIMIT")),
+    ).toBe(SYNC_PROBLEMS.loading);
+    expect(syncProblem(plaidError("RATE_LIMIT"))).toBe(SYNC_PROBLEMS.loading);
+  });
+
+  it("says the bank is not answering", () => {
+    expect(syncProblem(typed("INSTITUTION_ERROR", "ANYTHING"))).toBe(
+      SYNC_PROBLEMS.bankDown,
+    );
+    expect(syncProblem(plaidError("INSTITUTION_NOT_RESPONDING"))).toBe(
+      SYNC_PROBLEMS.bankDown,
+    );
+  });
+
+  it("says the service could not be reached", () => {
+    expect(syncProblem(typed("API_ERROR", "INTERNAL_SERVER_ERROR"))).toBe(
+      SYNC_PROBLEMS.unreachable,
+    );
+    const timeout = Object.assign(new Error("timeout of 30000ms exceeded"), {
+      isAxiosError: true,
+      code: "ECONNABORTED",
+    });
+    expect(syncProblem(timeout)).toBe(SYNC_PROBLEMS.unreachable);
+  });
+
+  it("falls back to one plain sentence for anything else", () => {
+    expect(syncProblem(typed("INVALID_INPUT", "INVALID_ACCESS_TOKEN"))).toBe(
+      SYNC_PROBLEMS.other,
+    );
+    expect(syncProblem(new Error("relation does not exist"))).toBe(
+      SYNC_PROBLEMS.other,
+    );
+    expect(syncProblem(undefined)).toBe(SYNC_PROBLEMS.other);
+  });
+
+  it("never passes on Plaid's wording, a code or the request", () => {
+    const shown = [
+      typed("ITEM_ERROR", "ITEM_LOGIN_REQUIRED"),
+      plaidError(MUTATION),
+      new Error("Request failed with status code 400"),
+    ].map(syncProblem);
+    for (const text of shown) {
+      expect(Object.values(SYNC_PROBLEMS)).toContain(text);
+      expect(text).not.toMatch(/status code|[A-Z]{3,}_|secret|access-token/);
+    }
   });
 });
