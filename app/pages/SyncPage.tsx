@@ -13,7 +13,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAreas } from "@/hooks/use-areas";
+import { plusDays } from "@/lib/capture";
 import { awayBetween, awayText } from "@/lib/helpAway";
+import { finishedBetween } from "@/lib/tasksDone";
 import { useCalendarEvents, useCalendarSync } from "@/hooks/use-calendar-sync";
 import { useToast } from "@/hooks/use-toast";
 import { useWeeklySyncActions, useWeeklySyncs } from "@/hooks/use-weekly-sync";
@@ -184,6 +186,13 @@ export default function SyncPage() {
   const eventCount = plans.reduce((n, plan) => n + plan.events.length, 0);
   const noDinner = dinnerGaps(plans);
   const { overdue, unowned } = tasksToTalkAbout(tasks, today);
+  // Titles under who finished them. Nothing is counted or scored.
+  const finished = finishedBetween(
+    tasks,
+    plusDays(today, -6),
+    today,
+    adults.map((m) => m.id),
+  );
   const gaps = areaGaps(areas ?? []);
   const helpAway = awayBetween(areas ?? [], today, twoWeeksEnd);
   const { thisWeek, last } = thisAndLast(syncs ?? [], today);
@@ -449,6 +458,33 @@ export default function SyncPage() {
                         : "No date"
                     }
                   />
+                  {finished.length > 0 && (
+                    <div data-testid="sync-tasks-finished">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Finished in the last 7 days
+                      </h3>
+                      <ul className="divide-y divide-border">
+                        {finished.map((group) => (
+                          <li
+                            key={group.memberId ?? "someone"}
+                            className="py-2"
+                          >
+                            <span className="block text-sm font-medium text-foreground">
+                              {nameOf(group.memberId)}
+                            </span>
+                            <span className="block break-words text-xs text-muted-foreground">
+                              {group.tasks
+                                .slice(0, LIST_MAX)
+                                .map((t) => t.title)
+                                .join(" · ")}
+                              {group.tasks.length > LIST_MAX &&
+                                ` · and ${group.tasks.length - LIST_MAX} more`}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               </Step>
 

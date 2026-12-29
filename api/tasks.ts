@@ -78,10 +78,21 @@ interface TaskInput {
   assignedTo?: string[];
 }
 
+/** The signed-in person's place in this family, if they have one. */
+async function memberOf(userId: string, familyId: string) {
+  const r = await pool.query(
+    `SELECT id FROM family_members
+     WHERE family_id = $1 AND user_id = $2 LIMIT 1`,
+    [familyId, userId],
+  );
+  return (r.rows[0]?.id as string | undefined) ?? null;
+}
+
 async function loadTask(familyId: string, taskId: string) {
   const taskRes = await pool.query(
     `SELECT id, title, description, category_id, deadline, deadline_time,
-            recurrence, status, created_at
+            recurrence, status, created_at, completed_at,
+            completed_by_member_id
      FROM tasks WHERE id = $1 AND family_id = $2`,
     [taskId, familyId],
   );
@@ -104,6 +115,8 @@ async function loadTask(familyId: string, taskId: string) {
     status: row.status,
     assignedTo: assigneesRes.rows.map((r) => r.member_id as string),
     createdAt: row.created_at,
+    completedAt: row.completed_at,
+    completedBy: row.completed_by_member_id,
   };
 }
 
@@ -114,7 +127,8 @@ router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     const tasksRes = await pool.query(
       `SELECT id, title, description, category_id, deadline, deadline_time,
-              recurrence, status, created_at
+              recurrence, status, created_at, completed_at,
+              completed_by_member_id
        FROM tasks WHERE family_id = $1 ORDER BY created_at DESC`,
       [familyId],
     );
@@ -145,6 +159,8 @@ router.get("/", async (req: AuthRequest, res: Response) => {
         status: row.status,
         assignedTo: assigneesByTask.get(row.id) ?? [],
         createdAt: row.created_at,
+        completedAt: row.completed_at,
+        completedBy: row.completed_by_member_id,
       })),
     );
   } catch (err) {
@@ -167,8 +183,12 @@ router.post("/", async (req: AuthRequest, res: Response) => {
   try {
     await client.query("BEGIN");
     const r = await client.query(
-      `INSERT INTO tasks (family_id, title, description, category_id, deadline, deadline_time, recurrence, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      // A task that is added already done is stamped like any other.
+      `INSERT INTO tasks (family_id, title, description, category_id, deadline, deadline_time, recurrence, status,
+                          completed_at, completed_by_member_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+               CASE WHEN $8 = 'done' THEN now() END,
+               CASE WHEN $8 = 'done' THEN $9::uuid END)
        RETURNING id`,
       [
         familyId,
@@ -179,6 +199,7 @@ router.post("/", async (req: AuthRequest, res: Response) => {
         body.deadlineTime ?? null,
         body.recurrence ?? "none",
         body.status ?? "todo",
+        body.status === "done" ? await memberOf(req.user!.id, familyId) : null,
       ],
     );
     const taskId = r.rows[0].id as string;
@@ -239,7 +260,23 @@ router.put("/:id", async (req: AuthRequest, res: Response) => {
     if (body.deadlineTime !== undefined)
       pushField("deadline_time", body.deadlineTime);
     if (body.recurrence !== undefined) pushField("recurrence", body.recurrence);
-    if (body.status !== undefined) pushField("status", body.status);
+    if (body.status !== undefined) {
+      pushField("status", body.status);
+      // Who finished it, and when: stamped as it becomes done, kept while it
+      // stays done, cleared when it is reopened. `status` on the right is
+      // the task as it was before this change.
+      const to = `$${values.length}`;
+      values.push(await memberOf(req.user!.id, familyId));
+      const who = `$${values.length}::uuid`;
+      fields.push(
+        `completed_at = CASE WHEN ${to} <> 'done' THEN NULL
+                             WHEN status = 'done' THEN completed_at
+                             ELSE now() END`,
+        `completed_by_member_id = CASE WHEN ${to} <> 'done' THEN NULL
+                                       WHEN status = 'done' THEN completed_by_member_id
+                                       ELSE ${who} END`,
+      );
+    }
 
     if (fields.length > 0) {
       values.push(id, familyId);

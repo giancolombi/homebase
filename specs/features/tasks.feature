@@ -107,3 +107,32 @@ Feature: Tasks
     Then the screen keeps the change
     And a "Not saved" message says it will be gone after a reload
     And the next successful pull reconciles the state
+
+  # ---- Who finished it ---------------------------------------------------
+
+  Scenario: Finishing a task records who and when
+    Given a task "Book the plumber"
+    When I tick it done
+    Then its row says "Done by you today"
+    And the server has kept who finished it and when, also after a reload
+    And changing its title, or saving it as done again, keeps both
+    And nothing a browser sends can set who or when
+    When I untick it
+    Then the row no longer says who finished it
+    And the server has cleared both
+
+  Scenario: A task added already done is stamped too
+    When a task is added with the status done
+    Then the server has kept who added it as the one who finished it
+
+  Scenario: A task finished before this was kept says nothing
+    Given a task that was marked done before who and when were kept
+    Then its row has no "Done by" line
+
+  Scenario: The weekly sync lists what was finished, under who finished it
+    Given I finished "Pay the water bill" today and "Call the school" is open
+    When I open the weekly sync
+    Then step 5 shows "Finished in the last 7 days" with my tasks under "You"
+    And it lists titles only: nothing is counted or scored
+    And "Call the school" is not listed there
+    And with nothing finished in the last 7 days the list is not shown

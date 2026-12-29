@@ -149,6 +149,8 @@ export async function pullAllData(
         recurrence: t.recurrence,
         status: t.status,
         createdAt: t.createdAt,
+        completedAt: t.completedAt ?? undefined,
+        completedBy: t.completedBy ?? undefined,
       }));
     }
     if (categoryList) {
@@ -373,9 +375,15 @@ export const push = {
       // undefined, so send null or the server keeps the old value.
       const cleared = (key: "description" | "deadline" | "deadlineTime") =>
         key in updates ? (updates[key] ?? null) : undefined;
+      // Who finished it and when are the server's to keep, not ours to send.
+      const {
+        completedAt: _completedAt,
+        completedBy: _completedBy,
+        ...fields
+      } = updates;
       tasks
         .update(familyId, id, {
-          ...updates,
+          ...fields,
           categoryId: updates.categoryId ?? undefined,
           description: cleared("description"),
           deadline: cleared("deadline"),
