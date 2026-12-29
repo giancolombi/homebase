@@ -15,6 +15,7 @@ import type {
 } from "@/types/goal";
 import type { MoneyDate, MoneyNumbers } from "@/types/moneyDate";
 import type { AnnualPlan } from "@/types/annualPlan";
+import type { MoneyYear } from "@/types/moneyYear";
 import type { MyReminders, ReminderSettings } from "@/types/reminder";
 import type { ServerCopy } from "@/lib/exportFile";
 import type { WeeklySync } from "@/types/weeklySync";
@@ -1149,6 +1150,12 @@ export const moneyDates = {
       `/api/money-dates?${qs({ familyId })}`,
     );
   },
+  /** One year's money dates, and the one for the December before. */
+  listYear(familyId: string, year: number): Promise<{ dates: MoneyDate[] }> {
+    return request<{ dates: MoneyDate[] }>(
+      `/api/money-dates?${qs({ familyId, year: String(year) })}`,
+    );
+  },
   /** Mark a month's money date done, or change its notes. */
   save(
     familyId: string,
@@ -1159,6 +1166,21 @@ export const moneyDates = {
     return request<MoneyDate>(`/api/money-dates/${month}`, {
       method: "PUT",
       body: JSON.stringify({ familyId, notes, numbers }),
+    });
+  },
+};
+
+export const moneyYears = {
+  list(familyId: string): Promise<{ years: MoneyYear[] }> {
+    return request<{ years: MoneyYear[] }>(
+      `/api/money-years?${qs({ familyId })}`,
+    );
+  },
+  /** Mark a year's money session done, or change its notes. */
+  save(familyId: string, year: number, notes: string): Promise<MoneyYear> {
+    return request<MoneyYear>(`/api/money-years/${year}`, {
+      method: "PUT",
+      body: JSON.stringify({ familyId, notes }),
     });
   },
 };

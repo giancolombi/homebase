@@ -366,6 +366,12 @@ export default function YearPage() {
                     The year&apos;s numbers are in Finance. Money goals go under
                     Goals, in the Money area.
                   </p>
+                  <Link
+                    to={`/money-year?year=${year - 1}`}
+                    className={LINK_CLASS}
+                  >
+                    Open the yearly money session
+                  </Link>
                   <Link to="/finance" className={LINK_CLASS}>
                     Open Finance
                   </Link>
