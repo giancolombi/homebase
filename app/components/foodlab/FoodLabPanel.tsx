@@ -150,6 +150,7 @@ export default function FoodLabPanel() {
           size="sm"
           variant="outline"
           className="min-h-8"
+          aria-label="Food restrictions"
           onClick={() => setShowDietary(true)}
         >
           <Settings2 className="h-3.5 w-3.5" />

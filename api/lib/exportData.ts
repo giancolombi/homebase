@@ -49,6 +49,8 @@ export const SECTIONS: Section[] = [
   { table: "recipes", scope: "family", order: "created_at, id" },
   { table: "meal_plan", scope: "family", order: "date, id" },
   { table: "shopping_list", scope: "family", order: "created_at, id" },
+  { table: "member_dietary", scope: "family", order: "member_id" },
+  { table: "recipe_ratings", scope: "family", order: "created_at, id" },
 
   { table: "bank_accounts", scope: "family", order: "created_at, id" },
   { table: "plaid_items", scope: "family", order: "created_at, id" },

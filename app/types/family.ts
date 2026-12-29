@@ -159,4 +159,6 @@ export interface FamilyData {
   foodlabRatings: import("./foodlab").FoodLabRating[];
   memberDietary: import("./foodlab").MemberDietaryMap;
   foodlabLastSynced: string | null;
+  /** Whether this browser has sent the food settings it held on its own. */
+  foodPrefsShared: boolean;
 }
