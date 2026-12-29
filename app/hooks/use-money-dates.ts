@@ -14,6 +14,15 @@ export function useMoneyDates(familyId: string | null) {
   });
 }
 
+/** One year's money dates, and the one for the December before. */
+export function useMoneyDatesOf(familyId: string | null, year: number) {
+  return useQuery({
+    queryKey: [KEY, familyId, year],
+    queryFn: async () => (await moneyDates.listYear(familyId!, year)).dates,
+    enabled: !!familyId,
+  });
+}
+
 /** Saves to the server first and re-reads afterwards. */
 export function useMoneyDateActions(familyId: string | null) {
   const queryClient = useQueryClient();

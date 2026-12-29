@@ -84,7 +84,8 @@ export function Stat({
       <p
         data-testid={testId}
         className={cn(
-          "font-semibold text-foreground tabular-nums",
+          // A long amount wraps inside its tile; it never spills out.
+          "wrap-anywhere font-semibold text-foreground tabular-nums",
           emphasis ? "text-3xl md:text-4xl" : "text-xl",
           tone === "good" && "text-emerald-600 dark:text-emerald-400",
           tone === "bad" && "text-destructive",
@@ -92,7 +93,11 @@ export function Stat({
       >
         {value}
       </p>
-      {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
+      {note && (
+        <p className="mt-0.5 break-words text-xs text-muted-foreground">
+          {note}
+        </p>
+      )}
     </div>
   );
 }

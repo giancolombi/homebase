@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import { requireAuth, type AuthRequest } from "./auth.js";
 import pool from "./db.js";
+import { checkYear } from "./lib/annualPlans.js";
 import { dateOnly } from "./lib/dates.js";
 import { resolveFamilyId } from "./lib/familyAuth.js";
 import {
@@ -47,9 +48,31 @@ const toMoneyDate = (r: DateRow) => ({
 const COLUMNS = `month, notes, numbers, done_by_member_id, done_at`;
 
 // GET /api/money-dates?familyId=...  The most recent months, newest first.
+// With &year=2026: that year's months and the December before it, which was
+// held as the year began.
 router.get("/", async (req: AuthRequest, res: Response) => {
   const familyId = await resolveFamilyId(req, res);
   if (!familyId) return;
+  if (req.query.year !== undefined) {
+    const year = checkYear(req.query.year);
+    if (!year.ok) {
+      res.status(400).json({ error: year.error });
+      return;
+    }
+    try {
+      const r = await pool.query(
+        `SELECT ${COLUMNS} FROM money_dates
+         WHERE family_id = $1 AND month >= $2 AND month <= $3
+         ORDER BY month DESC`,
+        [familyId, `${year.value - 1}-12-01`, `${year.value}-12-01`],
+      );
+      res.json({ dates: r.rows.map(toMoneyDate) });
+    } catch (err) {
+      console.error("Read a year's money dates error:", err);
+      res.status(500).json({ error: "Failed to load the money date" });
+    }
+    return;
+  }
   try {
     const r = await pool.query(
       `SELECT ${COLUMNS} FROM money_dates
